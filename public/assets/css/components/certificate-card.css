@@ -27,3 +27,80 @@
 .c-certificate-card--steel {
   --card-tone: var(--card-steel);
 }
+
+.c-certificate-card--taupe {
+  --card-tone: var(--card-taupe);
+}
+
+.c-certificate-card--sand {
+  --card-tone: var(--card-sand);
+}
+
+.c-certificate-card--seafoam {
+  --card-tone: var(--card-seafoam);
+}
+
+.c-certificate-card--sage {
+  --card-tone: var(--card-sage);
+}
+.c-certificate-card--left {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+.c-certificate-card__photo {
+  position: relative;
+  flex-shrink: 0;
+  width: 112px;
+  height: 112px;
+  border-radius: var(--radius-full);
+  padding: 5px;
+  background: var(--white);
+  box-shadow: var(--shadow-sm);
+}
+.c-certificate-card__photo--waiting {
+  box-shadow: 0 0 0 3px var(--scarlet), 0 4px 10px color-mix(in srgb, var(--scarlet) 40%, transparent);
+}
+
+.c-certificate-card__photo--waiting::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  box-sizing: border-box;   /* the reset does not cover ::after */
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--white);
+  border-radius: var(--radius-full);
+  background: var(--scarlet);
+}
+
+.c-certificate-card__initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--card-tone);
+  font-size: 1.875rem;
+  font-weight: 700;
+}
+
+.c-certificate-card__name {
+  margin: 12px 0 0;
+  width: 100%;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.c-certificate-card__line {
+  margin: 6px 0 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: color-mix(in srgb, var(--white) 85%, transparent);
+}
