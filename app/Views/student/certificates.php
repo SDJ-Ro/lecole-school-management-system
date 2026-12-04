@@ -23,3 +23,38 @@ ob_start();
 $headerContent = ob_get_clean();
 require dirname(__DIR__) . '/components/_page_header.php';
 ?>
+<div class="l-certificate-own">
+  <div class="l-certificate-own__main">
+    <?php
+    $sheet    = $certificate;
+    $sheetFor = 'screen';
+    require dirname(__DIR__) . '/components/_certificate_sheet.php';
+    ?>
+    <p class="c-card c-certificates__note">
+      <?= icon('info', 20) ?>
+      <?php if ($isIssued): ?>
+        <span><?= e("Issued certificate no. {$certificate['number']}. ") ?>Download it and keep a copy: it doesn't change any more.</span>
+      <?php else: ?>
+        <span>Final certificate will be available once the <?= e(strtolower(word('institution'))) ?> issues it. This document is a <strong>Preview Draft</strong> based on current records.</span>
+      <?php endif; ?>
+    </p>
+  </div>
+
+  <div class="l-certificate-own__side">
+    <?php
+    $myRequestsVariant = 'student';
+    $myRequestsIssued  = $isIssued;
+    require dirname(__DIR__) . '/components/_my_requests.php';
+    ?>
+  </div>
+</div>
+<?php
+require dirname(__DIR__) . '/components/_certificate_request_pop_up.php';
+
+if (feature('achievements'))
+{
+    require dirname(__DIR__) . '/components/_missing_record_pop_up.php';
+}
+
+unset($certificate, $isIssued);
+require dirname(__DIR__) . '/layouts/page_bottom.php';
