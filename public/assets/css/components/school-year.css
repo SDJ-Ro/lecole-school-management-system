@@ -20,3 +20,41 @@
   justify-content: flex-end;
   margin-top: 0.75rem;
 }
+
+.c-school-year__empty {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+.c-school-year__term {
+  display: grid;
+  grid-template-columns: 5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: var(--radius-lg);
+  padding: 0.625rem 0.875rem;
+  background: color-mix(in srgb, var(--cream) 65%, transparent);
+}
+
+.c-school-year__dates {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--midnight);
+}
+
+.c-school-year__dates--none {
+  font-weight: 400;
+  color: var(--text-faint);
+}
+.c-school-year__locked {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.625rem;
+  margin: 0;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-lg);
+  padding: 0 0.875rem;
+  font-size: 0.875rem;
+  color: var(--text-soft);
+}
