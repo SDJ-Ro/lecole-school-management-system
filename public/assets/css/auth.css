@@ -330,3 +330,91 @@
   color: var(--text-faint);
 }
 
+.auth-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* Forgot password pop-up */
+.c-pop-up--forgot {
+  max-width: 28rem;
+  border: none;
+  background: var(--cream);
+  box-shadow: var(--shadow-xl);
+}
+
+.c-pop-up--forgot .c-pop-up__header {
+  padding: 1.25rem 1.5rem;
+  border-bottom-color: var(--alabaster);
+}
+
+.c-pop-up--forgot .c-pop-up__heading-group {
+  gap: 0.75rem;
+}
+
+.c-pop-up--forgot::backdrop {
+  background: color-mix(in srgb, var(--midnight) 60%, transparent);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+/* A small solid orange square for the key, instead of the white badge */
+.c-pop-up--forgot .c-pop-up__icon-badge {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-top: 0.1rem;
+  border: none;
+  border-radius: var(--radius-lg);
+  background: var(--flameorange);
+  color: var(--white);
+}
+
+.c-pop-up--forgot .c-pop-up__title {
+  margin: 0;
+}
+
+.c-pop-up--forgot .c-pop-up__description {
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  color: var(--text-muted);
+}
+
+.c-pop-up--forgot .c-btn--close {
+  border-radius: var(--radius-lg);
+}
+
+.fp-body {
+  padding: 1.5rem;
+}
+
+.fp-alert {
+  margin-bottom: 1.25rem;
+}
+
+.fp-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+.fp-actions--split {
+  justify-content: space-between;
+}
+
+.auth-label-note {
+  font-weight: 400;
+  text-transform: none;
+  color: var(--text-faint);
+}
+
+/* Sign-up step 2: "Didn't receive the email? Resend code" */
+.auth-resend {
+  margin-top: 1.5rem;
+  font-size: 0.75rem;
+  color: var(--text-soft);
+  text-align: center;
+}
+
