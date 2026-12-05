@@ -119,3 +119,87 @@
   text-overflow: ellipsis;
 }
 
+.c-notice-card__date {
+  margin: 0.0625rem 0 0;
+}
+
+.c-notice-card__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.375rem;
+  color: var(--text-faint);
+}
+
+.c-notice-card__action {
+  display: contents;
+}
+
+.c-notice-card__icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-xs);
+  border: 0;
+  background: transparent;
+  padding: 0.25rem;
+  color: inherit;
+  cursor: pointer;
+  transition: color var(--speed) ease, background-color var(--speed) ease;
+}
+
+.c-notice-card__icon-btn:hover {
+  color: var(--midnight);
+  background-color: var(--wash-strong);
+}
+
+.c-notice-card__icon-btn--danger:hover {
+  color: var(--danger);
+  background-color: var(--danger-soft);
+}
+
+.c-notice-card__review {
+  display: flex;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.c-notice-card--extracurricular {
+  border-left-color: var(--sunshine);
+}
+
+.c-notice-card--extracurricular .c-notice-card__footer {
+  border-top-color: color-mix(in srgb, var(--sunshine) 20%, transparent);
+  background: color-mix(in srgb, var(--sunshine) 12%, transparent);
+}
+
+.c-notice-card--general {
+  border-left-color: var(--wheat);
+}
+
+.c-notice-card--general .c-notice-card__footer {
+  border-top-color: color-mix(in srgb, var(--bronze) 35%, transparent);
+  background: color-mix(in srgb, var(--tan) 32%, transparent);
+}
+
+.c-notice-card--administrative {
+  border-left-color: var(--maroon);
+}
+
+.c-notice-card--administrative .c-notice-card__footer {
+  border-top-color: color-mix(in srgb, var(--maroon) 12%, transparent);
+  background: color-mix(in srgb, var(--maroon) 6%, transparent);
+}
+
+.c-notice-card--waiting {
+  border-left-color: var(--line-strong);
+}
+
+.c-notice-card--waiting .c-notice-card__footer {
+  border-top-color: var(--line-faint);
+  background: var(--wash);
+}
+
+.c-notice-card--waiting :is(.c-notice-card__tags, .c-notice-card__title, .c-notice-card__body, .c-notice-card__author) {
+  opacity: 0.55;
+}
+
