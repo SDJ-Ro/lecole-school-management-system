@@ -86,3 +86,119 @@ $listUrl = "/{$role}/character-certificate";
         </section>
       <?php endif; ?>
     <?php endforeach; ?>
+
+    <?php if (array_merge(...array_values($groups)) === []): ?>
+      <div class="c-empty-box">
+        <p class="c-empty-box__text"><?= e($counts[''] === 0 ? words('No {students} are graduating or leaving yet.') : 'No certificates match your search or filters.') ?></p>
+      </div>
+    <?php endif; ?>
+  </div>
+<?php else: ?>
+  <?php
+  [$statusName, $statusTone] = config("certificates.statuses.{$certificate['status']}");
+  $isIssued   = $certificate['status'] === 'issued';
+  $studentKey = ['student' => $certificate['id']];
+  ?>
+  <div class="l-certificates">
+    <div class="l-certificates__toolbar">
+      <a class="c-btn c-btn--back" href="<?= e($listUrl) ?>"><?= icon('chevronLeft', 16) ?><span>Back</span></a>
+      <a class="c-btn c-btn--solid c-btn--compact" href="<?= e("{$listUrl}/pdf?" . http_build_query($studentKey)) ?>" target="_blank">
+        <?= icon('printer', 14) ?><?= $isIssued ? 'Print Certificate' : 'Print Draft' ?>
+      </a>
+    </div>
+
+    <section class="c-certificate-panel">
+      <header class="c-certificate-panel__head">
+        <div class="c-certificate-panel__who">
+          <span class="c-avatar c-avatar--medium"><?= e(initials($certificate['name'])) ?></span>
+          <div>
+            <h2 class="c-certificate-panel__name"><?= e($certificate['name']) ?> <span class="c-tag c-tag--round c-tag--<?= e($statusTone) ?>"><?= e($statusName) ?></span></h2>
+            <p class="c-certificate-panel__line"><?= e("{$certificate['id']} · {$certificate['cohort']}") ?></p>
+          </div>
+        </div>
+        <div class="c-control-row">
+          <button type="button" class="c-btn c-btn--sky c-btn--compact c-certificate-panel__requests" data-pop-up-open="j-certificate-requests">
+            <?= icon('message', 14) ?><?= e(words('{Student} Requests')) ?>
+            <?php if ($waitingCount > 0): ?>
+              <span class="c-certificate-panel__count"><?= e($waitingCount) ?></span>
+            <?php endif; ?>
+          </button>
+          <?php if (!$isIssued): ?>
+            <button type="button" class="c-btn c-btn--outline c-btn--compact j-certificate-edit" aria-pressed="false">
+              <?= icon('edit', 14) ?><span class="j-certificate-edit-label">Edit Wording</span>
+            </button>
+            <form method="post" action="<?= e("{$listUrl}/finalise") ?>" data-question-title="Issue this certificate?" data-question-icon="send" data-question-tone="success"
+                  data-question-button="Finalise" data-question-text="<?= e(words('Its words are frozen and numbered; the {student} and their {parents} can download it.')) ?>">
+              <?= $csrfField ?>
+              <input type="hidden" name="student" value="<?= e($certificate['id']) ?>">
+              <?php if ($certificate['finaliseFrom'] !== null && $certificate['finaliseFrom'] > date('Y-m-d')): ?>
+                <button type="submit" class="c-btn c-btn--maroon c-btn--compact" disabled
+                        title="<?= e('Graduating: from ' . date(country('date_format'), strtotime($certificate['finaliseFrom']))) ?>"><?= icon('send', 14) ?>Finalise</button>
+              <?php else: ?>
+                <button type="submit" class="c-btn c-btn--maroon c-btn--compact"><?= icon('send', 14) ?>Finalise</button>
+              <?php endif; ?>
+            </form>
+          <?php else: ?>
+            <form method="post" action="<?= e("{$listUrl}/reopen") ?>" data-question-title="Reopen this certificate?" data-question-icon="edit" data-question-tone="warning"
+                  data-question-button="Reopen" data-question-text="It goes back to a draft; finalising it again gives it the next number.">
+              <?= $csrfField ?>
+              <input type="hidden" name="student" value="<?= e($certificate['id']) ?>">
+              <button type="submit" class="c-btn c-btn--outline c-btn--compact"><?= icon('edit', 14) ?>Reopen</button>
+            </form>
+          <?php endif; ?>
+        </div>
+      </header>
+
+      <div class="c-certificate-panel__paper">
+        <?php
+        $sheet         = $certificate;
+        $sheetFor      = 'screen';
+        $sheetEditable = !$isIssued;
+        require dirname(__DIR__) . '/components/_certificate_sheet.php';
+        ?>
+      </div>
+    </section>
+
+    <?php // Not hidden, because unsaved-changes.js only watches forms that are on the page ?>
+    <form id="j-certificate-wording" method="post" action="<?= e("{$listUrl}/wording") ?>" data-warn-unsaved>
+      <?= $csrfField ?>
+      <input type="hidden" name="student" value="<?= e($certificate['id']) ?>">
+    </form>
+
+    <?php if ($comments !== []): ?>
+      <section class="c-card c-certificates__activity">
+        <h2 class="c-panel__title"><?= e(words('Comments over the Years')) ?></h2>
+        <?php
+        $activityItems = $comments;
+        $activityWords = true;
+        require dirname(__DIR__) . '/components/_activity_list.php';
+        ?>
+      </section>
+    <?php endif; ?>
+
+    <?php if ($activity !== []): ?>
+      <section class="c-card c-certificates__activity">
+        <h2 class="c-panel__title">Certificate Activity</h2>
+        <?php
+        $activityItems = $activity;
+        require dirname(__DIR__) . '/components/_activity_list.php';
+        ?>
+      </section>
+    <?php endif; ?>
+  </div>
+  <?php require dirname(__DIR__) . '/components/_certificate_requests_pop_up.php'; ?>
+  <?php foreach ($reviews as $review): ?>
+    <?php
+    $recordVariant = 'review';
+    $recordStudent = $reviewStudent;
+    $recordValues  = $review;
+    $recordRole    = $role;
+    require dirname(__DIR__) . '/components/_record_achievement_pop_up.php';
+    ?>
+  <?php endforeach; ?>
+<?php endif; ?>
+<?php
+unset($certificate, $filters, $counts, $groups, $certificatesLink, $statusNames, $certificatesFilter, $statusKey, $statusName, $statusTone,
+    $pathwayKey, $pathwayName, $certificateGroups, $groupKey, $groupIcon, $groupTitle, $groupCount, $listUrl, $isIssued, $studentKey,
+    $comments, $activity, $waitingCount, $reviews, $reviewStudent, $review);
+require dirname(__DIR__) . '/layouts/page_bottom.php';
