@@ -33,3 +33,43 @@ $staff = $card['status'] === 'pending' ? $requestStaff : null;
       <?php endif; ?>
     </div>
   <?php endif; ?>
+  <?php if ($card['note'] !== null && $card['note'] !== ''): ?>
+    <div class="c-request-card__box">
+      <p class="c-label"><?= e($card['noteLabel']) ?></p>
+      <p class="c-request-card__text"><?= e($card['note']) ?></p>
+    </div>
+  <?php endif; ?>
+
+  <div class="c-request-card__section c-request-card__section--line">
+    <p class="c-label">Timeline</p>
+    <?php
+    $activityItems = $card['activity'];
+    $activitySmall = true;
+    require __DIR__ . '/_activity_list.php';
+    ?>
+  </div>
+
+  <?php if ($staff !== null && $requestKind === 'copy'): ?>
+    <div class="c-request-card__section c-request-card__section--line c-request-card__actions">
+      <?php foreach (['reject' => ['xCircle', 'Reject', 'maroon'], 'approve' => ['check', 'Approve', 'solid']] as $requestAnswer => [$requestIcon, $requestWord, $requestLook]): ?>
+        <form class="c-request-card__action" id="<?= e("j-copy-{$requestAnswer}-{$card['id']}") ?>" method="post" action="<?= e("/{$staff['role']}/character-certificate/request") ?>"
+              <?php if ($requestAnswer === 'reject'): ?>
+                data-question-title="Reject this request?" data-question-button="Reject Request" data-question-icon="xCircle"
+                data-question-extra="j-copy-reason" data-question-text="<?= e(words('The {student} sees your note.')) ?>"
+              <?php endif; ?>>
+          <?= $csrfField ?>
+          <input type="hidden" name="student" value="<?= e($staff['code']) ?>">
+          <input type="hidden" name="request" value="<?= e($card['id']) ?>">
+          <input type="hidden" name="answer" value="<?= e($requestAnswer) ?>">
+          <button type="submit" class="c-btn c-btn--decision c-btn--<?= e($requestLook) ?>"
+                  <?php if ($requestAnswer === 'approve' && !$staff['canApprove']): ?>disabled title="Finalise the certificate first"<?php endif; ?>><?= icon($requestIcon, 14) ?><?= e($requestWord) ?></button>
+        </form>
+      <?php endforeach; ?>
+    </div>
+  <?php elseif ($staff !== null && $staff['canReview']): ?>
+    <div class="c-request-card__section c-request-card__section--line">
+      <button type="button" class="c-btn c-btn--outline c-btn--small" data-pop-up-open="<?= e("j-review-issue-{$card['id']}") ?>">Review</button>
+    </div>
+  <?php endif; ?>
+</article>
+<?php unset($card, $staff, $requestCard, $requestKind, $requestStaff, $requestLabel, $requestValue, $requestAnswer, $requestIcon, $requestWord, $requestLook); ?>
