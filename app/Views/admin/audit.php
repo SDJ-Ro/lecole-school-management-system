@@ -24,3 +24,49 @@ require dirname(__DIR__) . '/layouts/page_top.php';
       <input type="search" class="c-search__input" name="q" value="<?= e($filters['q']) ?>" placeholder="Search by actor or details…" autocomplete="off" aria-label="Search the audit log">
     </label>
 
+    <div class="c-control-row c-audit__filters">
+      <?php
+      $dropdownId    = 'j-audit-action';
+      $dropdownLabel = 'Filter by activity';
+      $name          = 'action';
+      $options       = array_merge([['value' => '', 'label' => 'All activities']],
+          array_map(fn (string $code): array => ['value' => $code, 'label' => $actionNames[$code]], array_keys($actionNames)));
+      $selectedValue = $filters['action'];
+      require dirname(__DIR__) . '/components/_dropdown.php';
+      ?>
+
+      <?php
+      $dropdownId    = 'j-audit-role';
+      $dropdownLabel = 'Filter by actor role';
+      $name          = 'role';
+      $options       = array_map(fn (string $value): array => ['value' => $value, 'label' => $actorNames[$value]], array_keys($actorNames));
+      $selectedValue = $filters['role'];
+      require dirname(__DIR__) . '/components/_dropdown.php';
+      ?>
+
+      <span class="c-audit__sliders" aria-hidden="true"><?= icon('sliders', 16) ?></span>
+    </div>
+  </form>
+
+  <div class="c-audit__list" aria-live="polite">
+    <?php foreach ($logs as $log): ?>
+      <?php require dirname(__DIR__) . '/components/_audit_card.php'; ?>
+    <?php endforeach; ?>
+
+    <?php if ($logs === []): ?>
+      <div class="c-empty-box">
+        <p class="c-empty-box__text">No audit events match those filters.</p>
+      </div>
+    <?php endif; ?>
+  </div>
+
+  <?php
+  $pageNumber = $page;
+  $pageCount  = $pages;
+  require dirname(__DIR__) . '/components/_page_links.php';   // + $pageLink from the controller
+  ?>
+</div>
+<?php
+unset($actorNames, $actorRole);
+require dirname(__DIR__) . '/layouts/page_bottom.php';
+
