@@ -31,3 +31,78 @@
   border-color: color-mix(in srgb, var(--maroon) 40%, transparent);
   background: color-mix(in srgb, var(--maroon) 8%, transparent);
 }
+.c-people__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.c-people__controls .c-search {
+  width: 15rem;
+}
+.c-people__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.c-people__chip {
+  border: 1px solid var(--alabaster);
+  border-radius: var(--radius-lg);
+  padding: 0.35rem 0.75rem;
+  background: var(--white);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-soft);
+  text-decoration: none;
+  transition: border-color var(--speed) ease;
+}
+
+.c-people__chip:hover {
+  border-color: var(--skyblue);
+}
+
+.c-people__chip[aria-current="true"] {
+  border-color: transparent;
+  background: var(--skyblue);
+  box-shadow: var(--shadow-sm);
+  color: var(--midnight);
+}
+.c-people__context {
+  padding: 1rem 1.5rem 0.5rem;
+}
+
+.c-people__context-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.c-people__context-title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--midnight);
+}
+
+.c-people__context-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.c-people__found {
+  margin: 0;
+  padding: 0.625rem 1.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-faint);
+}
+
+.c-people__empty {
+  margin: 0 1.25rem 1.25rem;
+}
