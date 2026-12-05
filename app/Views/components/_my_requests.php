@@ -23,3 +23,42 @@ $panelWaiting = count(array_filter($panelAll, fn (array $card): bool => $card['s
         <p class="c-my-requests__text">If an achievement or position isn't appearing, your child can send a request from their account.</p>
       <?php endif; ?>
     <?php endif; ?>
+
+    <?php if ($panelAll !== []): ?>
+      <div class="c-my-requests__head<?= $panelAsk ? ' c-my-requests__head--line' : '' ?>">
+        <h2 class="c-panel__title c-my-requests__title"><?= e($myRequestsVariant === 'student' ? 'Your Requests' : 'Requests') ?></h2>
+        <?php if ($panelWaiting > 0): ?>
+          <span class="c-tag c-tag--round c-tag--<?= e(config('certificates.request_states.pending')[1]) ?>"><?= e("{$panelWaiting} Pending") ?></span>
+        <?php endif; ?>
+      </div>
+
+      <?php foreach ($panelGroups as $panelKind => $panelHeading): ?>
+        <?php if ($requests[$panelKind] !== []): ?>
+          <section class="c-my-requests__group">
+            <h3 class="c-label c-my-requests__group-title"><?= e($panelHeading) ?></h3>
+            <ul class="c-my-requests__list">
+              <?php foreach (array_slice($requests[$panelKind], 0, 3) as $panelCard): ?>
+                <li class="c-my-requests__row">
+                  <span class="c-my-requests__row-title"><?= e($panelCard['title']) ?></span>
+                  <span class="c-tag c-tag--round c-tag--<?= e($panelCard['tone']) ?>"><?= e($panelCard['state']) ?></span>
+                  <span class="c-my-requests__row-date"><?= e("Sent {$panelCard['sent']}") ?></span>
+                </li>
+              <?php endforeach; ?>
+            </ul>
+          </section>
+        <?php endif; ?>
+      <?php endforeach; ?>
+
+      <button type="button" class="c-btn c-btn--outline c-btn--small c-my-requests__all" data-pop-up-open="j-certificate-requests"><?= e('View All (' . count($panelAll) . ')') ?></button>
+    <?php endif; ?>
+  </aside>
+
+  <?php
+  if ($panelAll !== [])
+  {
+      $requestsStaff = null;
+      require __DIR__ . '/_certificate_requests_pop_up.php';
+  }
+  ?>
+<?php endif; ?>
+<?php unset($requests, $myRequestsVariant, $myRequestsIssued, $panelAsk, $panelGroups, $panelAll, $panelWaiting, $panelKind, $panelHeading, $panelCard); ?>
