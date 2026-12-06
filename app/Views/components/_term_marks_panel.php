@@ -25,3 +25,44 @@ $student = $marksStudent;
       </p>
     </div>
   </div>
+  
+  <form class="c-marks-panel__form j-marks-form" method="post" action="/teacher/marks/save" data-warn-unsaved>
+    <?= $csrfField ?>
+    <input type="hidden" name="student_id" value="<?= e($student['id']) ?>">
+    <input type="hidden" name="term" value="<?= e($marksTerm) ?>">
+
+    <div class="c-marks-panel__filter">
+      <span class="c-label"><?= e(words('Filter {Subject}')) ?></span>
+      <?php
+      $dropdownId    = "{$marksPanelId}-subject";
+      $variant       = 'tick';
+      $options       = [['value' => 'all', 'label' => 'All'], ...array_values($marksSubjects)];
+      $selectedValue = 'all';
+      $dropdownLabel = words('Filter {subject}');
+      require __DIR__ . '/_dropdown.php';
+      ?>
+    </div>
+
+    <div class="c-marks-panel__grid">
+      <?php foreach ($marksSubjects as $subjectId => $subject): ?>
+        <label class="c-marks-panel__mark j-marks-row" data-subject="<?= e($subject) ?>">
+          <span class="c-marks-panel__subject"><?= e($subject) ?></span>
+          <input type="text" class="c-field__input c-field__input--small c-marks-panel__input" name="mark_<?= e($subjectId) ?>"
+                 value="<?= e($student['marks'][$subjectId] ?? '') ?>" placeholder="—" maxlength="3" autocomplete="off"
+                 pattern="100|[1-9]?[0-9]|[Aa][Bb]" title="A mark from 0 to 100, or AB (absent)">
+        </label>
+      <?php endforeach; ?>
+    </div>
+
+    <label class="c-marks-panel__feedback">
+      <span class="c-label">Feedback About Marks</span>
+      <textarea class="c-field__input c-field__input--area c-marks-panel__textarea" name="feedback" rows="3" maxlength="500" placeholder="Add feedback about <?= e(strtolower(word('student'))) ?>'s marks…"><?= e($student['feedback']) ?></textarea>
+    </label>
+
+    <div class="c-marks-panel__actions">
+      <button type="button" class="c-btn c-btn--outline c-btn--pill j-marks-close">Cancel</button>
+      <button type="submit" class="c-btn c-btn--solid c-btn--pill"><?= icon('check', 14) ?><span>Submit</span></button>
+    </div>
+  </form>
+</aside>
+<?php unset($student, $subjectId, $subject, $marksStudent, $marksPanelId, $marksTerm); ?>
