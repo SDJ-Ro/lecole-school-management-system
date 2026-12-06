@@ -42,3 +42,68 @@ sort($terms);
       $dropdownLabel = word('grade');
       require __DIR__ . '/_dropdown.php';
       ?>
+    </div>
+    <div class="c-record-book__filter">
+      <span class="c-label"><?= e(word('term')) ?></span>
+      <?php
+      $dropdownId    = "{$bookId}-term";
+      $options       = array_map(fn (int $number): array => ['value' => (string) $number, 'label' => word('term') . " {$number}"], $terms);
+      $selectedValue = (string) $term;
+      $dropdownLabel = word('term');
+      require __DIR__ . '/_dropdown.php';
+      ?>
+    </div>
+  </div>
+
+  <table class="c-record-book__table">
+    <thead>
+      <tr>
+        <th scope="col"><?= e(word('subject')) ?></th>
+        <th scope="col">Marks</th>
+        <th scope="col">Highest Mark in <?= e(word('class')) ?></th>
+      </tr>
+    </thead>
+    <?php foreach ($records as $recordYear => $book): ?>
+      <?php foreach ($book['terms'] as $recordTerm => $record): ?>
+        <tbody class="j-record-marks" data-year="<?= e($recordYear) ?>" data-term="<?= e($recordTerm) ?>" data-label="<?= e($book['label']) ?>"
+               data-total="<?= e($record['total']) ?>" data-out-of="<?= e($record['outOf']) ?>"
+               data-average="<?= e($record['average']) ?>" data-placement="<?= e($record['placement']) ?>"
+               <?= $recordYear === $year && $recordTerm === $term ? '' : 'hidden' ?>>
+          <?php foreach ($record['marks'] as $row): ?>
+            <tr>
+              <td><?= e($row['subject']) ?></td>
+              <td><?= e($row['mark']) ?></td>
+              <td><?= e($row['highest']) ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      <?php endforeach; ?>
+    <?php endforeach; ?>
+  </table>
+
+  <div class="c-record-book__feedback">
+    <h3 class="c-record-book__feedback-title">
+      <span class="c-record-book__feedback-icon" aria-hidden="true"><?= icon('feedback', 14) ?></span>
+      <span>
+        <?= e(word('class') . ' ' . word('teacher')) ?>'s Feedback — <span class="j-record-term"><?= e(word('term') . " {$term}") ?></span>,
+        <span class="j-record-grade"><?= e($records[$year]['label']) ?></span>
+      </span>
+    </h3>
+    <?php foreach ($records as $recordYear => $book): ?>
+      <?php foreach ($book['terms'] as $recordTerm => $record): ?>
+        <div class="c-record-book__note j-record-note" data-year="<?= e($recordYear) ?>" data-term="<?= e($recordTerm) ?>"
+             <?= $recordYear === $year && $recordTerm === $term ? '' : 'hidden' ?>>
+          <span class="c-avatar" aria-hidden="true"><?= icon('user', 20) ?></span>
+          <div class="c-record-book__note-body">
+            <p class="c-record-book__note-meta">
+              <span class="c-record-book__teacher"><?= e($record['teacher']) ?></span>
+              <span class="c-record-book__date"><?= e($record['date']) ?></span>
+            </p>
+            <p class="c-record-book__text"><?= e($record['feedback']) ?></p>
+          </div>
+        </div>
+      <?php endforeach; ?>
+    <?php endforeach; ?>
+  </div>
+</section>
+<?php unset($bookId, $terms, $bookExportUrl, $recordYear, $book, $recordTerm, $record, $row); ?>
