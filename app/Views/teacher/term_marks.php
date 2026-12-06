@@ -54,3 +54,37 @@ require dirname(__DIR__) . '/layouts/page_top.php';
         <?php endif; ?>
       </div>
     </section>
+
+    <div class="l-term-marks__workspace">
+      <div class="l-term-marks__cards">
+        <div class="l-student-cards-grid l-student-cards-grid--marks" id="j-student-cards">
+          <?php foreach ($students as $position => $studentCard): ?>
+            <?php
+            $studentCardVariant = 'marks';
+            $studentCardTarget  = "j-marks-{$position}";
+            require dirname(__DIR__) . '/components/_student_card.php';
+            ?>
+          <?php endforeach; ?>
+        </div>
+        <?php if ($students === []): ?>
+          <div class="c-empty-box">
+            <p class="c-empty-box__text"><?= e(words("No {students} in {$class['name']} yet.")) ?></p>
+          </div>
+        <?php endif; ?>
+      </div>
+
+      <div class="l-term-marks__side">
+        <?php foreach ($students as $position => $marksStudent): ?>
+          <?php
+          $marksPanelId  = "j-marks-{$position}";
+          $marksSubjects = $subjects;
+          $marksTerm     = $term;
+          require dirname(__DIR__) . '/components/_term_marks_panel.php';
+          ?>
+        <?php endforeach; ?>
+      </div>
+    </div>
+  <?php endif; ?>
+</div>
+
+<?php require dirname(__DIR__) . '/layouts/page_bottom.php'; ?>
