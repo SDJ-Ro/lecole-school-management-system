@@ -22,3 +22,69 @@
   box-shadow: var(--shadow-sm);
   scroll-snap-align: start;
 }
+
+.c-join-card__title {
+  margin: 0.4rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--midnight);
+}
+
+.c-join-card__meta {
+  margin: 0.2rem 0 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+.c-join-card__student {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  margin: 0.85rem 0;
+  border-radius: var(--radius-lg);
+  padding: 0.75rem 1.1rem;
+  background: var(--cream);
+}
+
+.c-join-card__who {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Can wrap to a second line because index numbers are long */
+.c-join-card__name {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--midnight);
+}
+
+.c-join-card__date {
+  margin: 0.2rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.c-join-card__index {
+  text-align: right;
+}
+
+.c-join-card__index-number {
+  margin: 0.15rem 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--midnight);
+}
+
+.c-join-card__actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.c-join-card__actions form {
+  display: flex;
+  flex: 1;
+}
