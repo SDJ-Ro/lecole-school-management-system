@@ -54,3 +54,124 @@
   padding: 1.75rem;
 }
 
+.c-person__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.c-person__section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.c-person__section-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--midnight);
+}
+
+.c-person__section-title .c-icon {
+  color: var(--terracotta);
+}
+.c-person__items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.c-person__item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  border: 1px solid color-mix(in srgb, var(--lightblue) 55%, transparent);
+  border-radius: var(--radius-xl);
+  padding: 0.75rem 1rem;
+  background: color-mix(in srgb, var(--lightblue) 28%, transparent);
+}
+
+.c-person__item-title {
+  margin: 0 0 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--midnight);
+}
+.c-person__item-meta {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--text-soft);
+}
+
+.c-person__none {
+  margin: 0;
+  font-size: 0.75rem;
+  font-style: italic;
+  color: var(--text-hint);
+}
+
+/* In edit mode the view and edit buttons swap */
+.c-person__footer {
+  position: sticky;
+  bottom: 0;
+}
+
+.c-person__edit-only {
+  display: none;
+}
+
+[data-editing="true"] .c-person__edit-only {
+  display: inline-flex;
+}
+
+[data-editing="true"] .c-person__view-only {
+  display: none;
+}
+.c-person__notice {
+  margin-bottom: 1rem;
+}
+
+.c-person__notice-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.c-person__notice-form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.c-person__notice-form .c-field__input {
+  flex: 1;
+}
+.c-person__left {
+  margin-bottom: 1rem;
+}
+
+.c-person__left > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.c-person__left > summary::-webkit-details-marker {
+  display: none;
+}
+
+.c-person__left[open] > summary {
+  margin-bottom: 0.625rem;
+}
+
+@media (max-width: 640px) {
+  .c-person__items {
+    grid-template-columns: 1fr;
+  }
+}
