@@ -189,3 +189,72 @@
   padding: 4rem 0;
 }
 
+.l-section-head {
+  display: grid;
+  gap: 1.5rem;
+  align-items: end;
+}
+
+.l-h2 {
+  margin: 0.75rem 0 0;
+  font-size: 1.875rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.l-section-desc {
+  max-width: 42rem;
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.75rem;
+  color: var(--text-soft);
+}
+
+.l-center-action {
+  display: flex;
+  justify-content: center;
+  margin-top: 3.5rem;
+}
+
+@media (min-width: 640px) {
+  .l-h2 {
+    font-size: 2.25rem;
+  }
+}
+
+@media (min-width: 768px) {
+  .l-section-head {
+    grid-template-columns: 0.8fr 1.2fr;
+  }
+}
+
+@media (min-width: 1024px) {
+  .l-section {
+    padding: 6rem 0;
+  }
+}
+
+.l-community {
+  border-top: 1px solid color-mix(in srgb, var(--alabaster) 45%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--alabaster) 45%, transparent);
+  background: color-mix(in srgb, var(--cream) 80%, transparent);
+  backdrop-filter: blur(4px);
+  color: var(--midnight);       /* Dark text again, because the hero uses white */
+}
+
+.l-pathways {
+  display: grid;
+  gap: 6rem 1.5rem;
+  margin-top: 6rem;        /* Room for the round photos that stick out the top */
+}
+
+.l-pathway-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 8rem 1.5rem 2rem;   /* Room under the photo */
+  border-radius: var(--radius-3xl);
+  box-shadow: var(--shadow-lg);
+}
+
