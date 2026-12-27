@@ -24,3 +24,39 @@
   gap: 0.25rem;
 }
 
+/* Shows the grade in front of the box, so the full class name shows while typing */
+.c-class-editor__section {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.c-class-editor__prefix {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.c-class-editor__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.c-class-editor__hint {
+  display: none;
+  font-size: 0.625rem;   /* 10px, the smallest text size we use */
+  color: var(--text-hint);
+}
+
+@media (min-width: 1280px) {
+  .c-class-editor__hint {
+    display: inline;
+  }
+}
+
+.c-class-editor__actions {
+  display: flex;
+  gap: 0.5rem;
+}

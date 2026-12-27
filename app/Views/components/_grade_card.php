@@ -28,3 +28,55 @@ $cardBlocked = $cardFree === [] && $cardReason($grade) !== ''
       </p>
     </div>
 
+    <div class="c-grade-card__actions">
+      <button type="button" class="c-btn c-btn--sky c-btn--small j-class-add"
+              data-class="<?= e(json_encode(['id' => '', 'grade_id' => $grade['id'], 'prefix' => class_prefix($grade['number']), 'section' => '', 'capacity' => '', 'teacher' => ''])) ?>">
+        <?= icon('plus', 13) ?><?= e('Add ' . word('class')) ?>
+      </button>
+
+      <form method="post" action="<?= e("{$pageUrl}/grades/delete") ?>" id="<?= e($cardFormId) ?>"
+            data-question-title="<?= e("Delete {$cardName}") ?>"
+            data-question-text="Choose the whole <?= e(strtolower(word('grade'))) ?>, or the <?= e(strtolower(plural('class'))) ?> you want to remove."
+            data-question-button="Delete Selected" data-question-extra="<?= e("{$cardFormId}-choices") ?>"
+            data-question-blocked="<?= e($cardBlocked) ?>">
+        <?= $csrfField ?>
+        <input type="hidden" name="grade_id" value="<?= e($grade['id']) ?>">
+        <button type="submit" class="c-btn c-btn--danger c-btn--small"><?= icon('trash', 13) ?>Delete</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="c-grade-card__classes">
+    <?php foreach ($grade['classes'] as $classIndex => $class): ?>
+      <?php
+      $assigned = $subjectTeachers[$class['id']] ?? [];
+      require __DIR__ . '/_grade_class_row.php';
+      ?>
+    <?php endforeach; ?>
+  </div>
+
+  <?php // Copied into the delete question. The boxes belong to the form above ?>
+  <template id="<?= e("{$cardFormId}-choices") ?>">
+    <div class="c-question__choices">
+      <span class="c-label"><?= e(word('grade')) ?></span>
+      <div class="c-question__pills">
+        <label class="c-question__pill"<?= $cardReason($grade) !== '' ? ' title="' . e($cardReason($grade)) . '"' : '' ?>>
+          <input type="checkbox" name="whole" value="1" form="<?= e($cardFormId) ?>" <?= $cardReason($grade) !== '' ? 'disabled' : '' ?>>
+          <?= icon('trash', 13) ?><?= e("All of {$cardName}") ?>
+        </label>
+      </div>
+    </div>
+    <div class="c-question__choices">
+      <span class="c-label"><?= e(plural('class') . " ({$cardClasses})") ?></span>
+      <div class="c-question__pills">
+        <?php foreach ($grade['classes'] as $class): ?>
+          <label class="c-question__pill"<?= $cardReason($class) !== '' ? ' title="' . e($cardReason($class)) . '"' : '' ?>>
+            <input type="checkbox" name="classes[]" value="<?= e($class['id']) ?>" form="<?= e($cardFormId) ?>" <?= $cardReason($class) !== '' ? 'disabled' : '' ?>>
+            <?= e(word('class') . " {$class['name']}") ?>
+          </label>
+        <?php endforeach; ?>
+      </div>
+    </div>
+  </template>
+</article>
+<?php unset($cardName, $cardClasses, $cardFormId, $cardReason, $cardFree, $cardBlocked, $studentWord, $class, $classIndex, $assigned); ?>
