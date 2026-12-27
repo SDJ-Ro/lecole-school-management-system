@@ -82,14 +82,38 @@ abstract class Controller
     {
         $user = $this->getUser();
 
+        if ($user === null)
+        {
+            $this->refuse('Please sign in to continue.', "/auth/{$role}", 401, 'notice');
+        }
 
         // Close accounts of leaving students whose last day has passed
         AccountClosing::closeDue();
 
+        // Signs out an account that was switched off after it signed in
+        if (!(new UserModel())->canStaySignedIn((int) $user['id']))
+        {
+            $this->endSession();
+            $this->refuse('This account has been deactivated. Please contact ' . school('support_email') . '.', "/auth/{$role}", 401);
+        }
 
+        if ($user['role'] !== $role)
+        {
+            if ($this->wantsJson())
+            {
+                $this->sendJson(['ok' => false, 'message' => 'That is not part of your account.', 'errors' => []], 403);
+            }
+
+            $this->redirect("/{$user['role']}");
+        }
 
         $timeout = $this->sessionTimeout($role);
 
+        if (time() - ($_SESSION['last_activity'] ?? 0) > $timeout)
+        {
+            $this->endSession();
+            $this->refuse('You were signed out after ' . intdiv($timeout, 60) . ' minutes without activity.', "/auth/{$role}", 401, 'notice');
+        }
 
         $_SESSION['last_activity'] = time();
 
@@ -108,6 +132,19 @@ abstract class Controller
             $user['child'] = $_SESSION['user']['child'];
         }
 
+        // A teacher can't open a hidden tab's page by typing its address
+        if ($role === 'teacher')
+        {
+            $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+
+            foreach (config('portals.teacher.menu') as $item)
+            {
+                if (isset($item['duty']) && ($path === $item['href'] || str_starts_with($path, "{$item['href']}/")) && !teacher_has_tab($item['duty']))
+                {
+                    $this->refuse('That page is not part of your duties this year.', '/teacher/dashboard', 403);
+                }
+            }
+        }
 
         return $user;
     }
@@ -116,6 +153,28 @@ abstract class Controller
     protected function children(array $user): array
     {
         return $this->children ??= (new PeopleModel())->childrenOf($user['id']);
+    }
+
+    // In seconds
+    protected function sessionTimeout(string $role): int
+    {
+        return config("app.session_timeout.{$role}", config('app.session_timeout.default'));
+    }
+
+    // $where says how the password was changed, for the email
+    protected function emailPasswordChanged(array $account, string $where): void
+    {
+        $users = new UserModel();
+        $email = $users->emailFor($account);
+
+        if ($email !== null)
+        {
+            Mailer::send($email, school('name') . ' — Your password was changed', 'message', [
+                'name'  => $users->findProfile((int) $account['id'])['first_name'] ?? $account['identifier'],
+                'lines' => ['The password for your ' . school('name') . " account was just changed {$where}.",
+                    "If this wasn't you, contact " . school('support_email') . ' straight away.'],
+            ]);
+        }
     }
 
     // Empties the session instead of destroying it, so a flash message can still be set after
@@ -144,7 +203,16 @@ abstract class Controller
     {
         $expected = $_SESSION['_csrf_token'] ?? '';
 
+        // A POST that is too big arrives empty, so say it is too big instead of "expired"
+        if ($_POST === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > ini_bytes('post_max_size'))
+        {
+            $this->refuse('That file is too big. Please choose a smaller one.', $this->previousPage(), 413);
+        }
 
+        if ($expected === '' || !hash_equals($expected, $this->postText('_csrf_token', 100)))
+        {
+            $this->refuse('Your session expired. Please try again.', $this->previousPage(), 419);
+        }
     }
 
     // A background request gets JSON. A normal one goes back with a flash message.
