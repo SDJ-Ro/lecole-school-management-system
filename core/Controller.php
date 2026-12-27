@@ -24,7 +24,11 @@ abstract class Controller
     {
         $viewPath = dirname(__DIR__) . '/app/Views/' . $viewName . '.php';
 
-        
+                if (!is_file($viewPath))
+        {
+            throw new RuntimeException("View file not found: {$viewName}.php");
+        }
+
         extract($data, EXTR_SKIP);
         require $viewPath;
     }
@@ -150,6 +154,10 @@ abstract class Controller
     // A background request gets JSON. A normal one goes back with a flash message.
     protected function refuse(string $message, string $url, int $statusCode, string $flash = 'error'): never
     {
+        if ($this->wantsJson())
+        {
+            $this->sendJson(['ok' => false, 'message' => $message, 'errors' => []], $statusCode);
+        }
         
         $this->setFlash($flash, $message);
         $this->redirect($url);
