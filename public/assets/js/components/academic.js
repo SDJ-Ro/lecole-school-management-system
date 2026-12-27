@@ -1,3 +1,36 @@
+// The page has one class editor and one stage editor, moved next to whatever is being edited
+// After a refused save, data-reopen opens the editor again with what was typed
+(function ()
+{
+  'use strict';
+
+  const classEditor = document.getElementById('j-class-editor');
+  const teacherPicker = 'j-class-editor-teacher';
+
+  // data holds the class's id, grade, prefix, section, capacity and teacher
+  function openClassEditor(data)
+  {
+    const row = data.id ? document.getElementById(`class-${data.id}`) : null;
+
+    row ? row.after(classEditor) : document.querySelector(`#grade-${data.grade_id} .c-grade-card__classes`).append(classEditor);
+
+    classEditor.elements.id.value = data.id ?? '';
+    classEditor.elements.grade_id.value = data.grade_id;
+    classEditor.elements.section.value = data.section ?? '';
+    classEditor.elements.capacity.value = data.capacity ?? '';
+    classEditor.querySelector('.j-class-editor-prefix').textContent = data.prefix ?? '';
+
+    // A teacher who already has a class is greyed out, except this class's own teacher
+    document.querySelectorAll(`#${teacherPicker} .c-dropdown__option`).forEach(option =>
+    {
+      option.disabled = option.dataset.busy === 'true' && option.dataset.value !== String(data.teacher ?? '');
+    });
+    window.setDropdownValue(teacherPicker, data.teacher ?? '');
+
+    classEditor.hidden = false;
+    classEditor.elements.section.focus();
+  }
+
   const stageEditor = document.getElementById('j-stage-editor');
   const chips = stageEditor.querySelector('.j-stage-chips');
   const newSubject = stageEditor.querySelector('.j-stage-new-subject');
@@ -134,3 +167,74 @@
       },
     });
   });
+
+  function hideWorkload()
+  {
+    document.querySelectorAll('.c-teacher-workload').forEach(card => card.hidden = true);
+  }
+
+  // Place it beside the open menu, on the side with more room
+  function showWorkload(option)
+  {
+    const card = document.getElementById(`j-workload-${option.dataset.value}`);
+    hideWorkload();
+    if (!card) return;
+
+    const menu = option.closest('.c-dropdown__menu').getBoundingClientRect();
+    card.hidden = false;
+
+    const width = card.offsetWidth;
+    const left = menu.right + 8 + width <= window.innerWidth ? menu.right + 8 : menu.left - 8 - width;
+    const top = Math.min(option.getBoundingClientRect().top, window.innerHeight - card.offsetHeight - 8);
+
+    card.style.left = `${Math.max(left, 8)}px`;
+    card.style.top = `${Math.max(top, 8)}px`;
+  }
+
+  document.addEventListener('mouseover', (e) =>
+  {
+    const option = e.target.closest('.c-dropdown--teacher .c-dropdown__option');
+    option && option.dataset.value !== '' ? showWorkload(option) : hideWorkload();
+  });
+
+  document.addEventListener('click', (e) =>
+  {
+    const classButton = e.target.closest('.j-class-edit, .j-class-add');
+    const stageButton = e.target.closest('.j-stage-edit, [data-stage-add]');
+
+    if (classButton)
+    {
+      e.preventDefault();   // The button sits inside the row's summary, so stop it opening the row too
+      openClassEditor(JSON.parse(classButton.dataset.class));
+    }
+    else if (stageButton)
+    {
+      openStageEditor(stageButton.dataset.stage ? JSON.parse(stageButton.dataset.stage) : {});
+    }
+    else if (e.target.closest('.j-class-editor-cancel'))
+    {
+      classEditor.hidden = true;
+    }
+    else if (e.target.closest('.j-stage-editor-cancel'))
+    {
+      closeStageEditor();
+    }
+    else if (e.target.closest('.j-stage-add-subject'))
+    {
+      addTypedSubject();
+    }
+    else if (e.target.closest('.j-stage-remove-subject'))
+    {
+      e.target.closest('.c-curriculum-card__chip').remove();
+    }
+  });
+
+  // Remember which options the server greyed out, since openClassEditor turns one back on
+  document.querySelectorAll(`#${teacherPicker} .c-dropdown__option`).forEach(option =>
+  {
+    option.dataset.busy = String(option.disabled);
+  });
+
+  if (classEditor.dataset.reopen) openClassEditor(JSON.parse(classEditor.dataset.reopen));
+  if (stageEditor.dataset.reopen) openStageEditor(JSON.parse(stageEditor.dataset.reopen));
+})();
