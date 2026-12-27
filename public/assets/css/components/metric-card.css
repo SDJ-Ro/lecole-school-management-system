@@ -38,3 +38,94 @@
   color: var(--midnight);
 }
 
+.c-metric-card--maroon {
+  background: var(--maroon);
+  color: var(--white);
+}
+
+.c-metric-card--sunshine {
+  background: var(--sunshine);
+  color: var(--white);
+}
+
+.c-metric-card--lightblue {
+  background: var(--lightblue);
+  color: var(--midnight);
+}
+
+.c-metric-card--moss {
+  background: var(--moss);
+  color: var(--white);
+}
+.c-metric-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.c-metric-card__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem;
+  border-radius: var(--radius-lg);
+}
+.c-metric-card--sand .c-metric-card__icon,
+.c-metric-card--lightblue .c-metric-card__icon {
+  background: color-mix(in srgb, var(--white) 45%, transparent);
+}
+
+.c-metric-card--maroon .c-metric-card__icon,
+.c-metric-card--sunshine .c-metric-card__icon,
+.c-metric-card--moss .c-metric-card__icon {
+  background: color-mix(in srgb, var(--white) 22%, transparent);
+}
+
+.c-metric-card__icon .c-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.c-metric-card__value {
+  margin: 0 0 0.25rem;
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.c-metric-card__label {
+  margin: 0;
+  color: inherit;
+  opacity: 0.85;
+}
+.c-metric-card--tab {
+  display: block;
+  border: 1px solid transparent;
+  padding: 1.25rem;
+  text-decoration: none;
+  transition: box-shadow var(--speed) ease, border-color var(--speed) ease;
+}
+.c-metric-card--tab:not([aria-current]) {
+  border-color: var(--line-faint);
+  background: var(--white);
+  color: var(--midnight);
+}
+
+.c-metric-card--tab:not([aria-current]):hover {
+  border-color: var(--line-strong);
+}
+
+.c-metric-card--tab:not([aria-current]) .c-metric-card__icon {
+  background: var(--alabaster);
+}
+
+.c-metric-card--tab .c-metric-card__value {
+  margin-bottom: 0.125rem;
+  font-size: 1.5rem;
+  line-height: normal;
+}
+
+.c-metric-card--tab:not([aria-current]) .c-metric-card__label {
+  opacity: 0.65;
+}
