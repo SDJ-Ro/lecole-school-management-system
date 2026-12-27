@@ -34,3 +34,48 @@ $notificationPill  = "{$notificationCount} new";   // The CSS shows it in capita
   </div>
 </section>
 
+<?php
+// The View All pop-up
+ob_start();
+?>
+    <div class="c-notifications-pop-up__header">
+      <div class="c-notifications-pop-up__title-group">
+        <span class="c-notifications-card__bell" aria-hidden="true"><?= icon('bell', 20) ?></span>
+        <h2 class="c-pop-up__title c-notifications-pop-up__title" id="j-notifications-pop-up-title">Notifications</h2>
+        <span class="c-tag c-tag--round c-tag--cherry"><?= e($notificationPill) ?></span>
+      </div>
+      <button type="button" class="c-btn c-btn--close j-pop-up-close" aria-label="Close notifications">
+        <?= icon('x', 16) ?>
+      </button>
+    </div>
+
+    <div class="c-notifications-pop-up__body">
+      <div class="c-notifications-card__list">
+        <?php foreach ($notificationList as $notification): ?>
+          <a class="c-notifications-card__item" href="<?= e($notification['link']) ?>">
+            <h3 class="c-notifications-card__item-title"><?= e($notification['title']) ?></h3>
+            <p class="c-notifications-card__item-text"><?= e($notification['text']) ?></p>
+          </a>
+        <?php endforeach; ?>
+
+        <?php if ($notificationCount === 0): ?>
+          <p class="c-notifications-pop-up__empty">No new notifications.</p>
+        <?php endif; ?>
+      </div>
+    </div>
+
+    <?php if ($notificationCount > 0): ?>
+      <?php // Notices stay unread until the Notice Board is opened. This button clears the rest ?>
+      <form class="c-pop-up__footer" method="post" action="<?= e("/{$currentRole}/notifications/read-all") ?>">
+        <?= $csrfField ?>
+        <button type="submit" class="c-btn c-btn--outline"><?= icon('check', 14) ?>Mark All as Read</button>
+      </form>
+    <?php endif; ?>
+<?php
+$popUpContent = ob_get_clean();
+$popUpShape   = 'plain';
+$popUpId      = 'j-notifications-pop-up';
+$popUpVariant = 'notifications';
+require __DIR__ . '/_pop_up.php';
+unset($notificationList, $notificationCount, $notificationPill, $notification);
+?>
