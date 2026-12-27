@@ -83,6 +83,13 @@ class SettingsController extends Controller
         }
 
         [$logo, $logoError] = Upload::image($_FILES['logo'] ?? [], 'branding', 'logo');
+        
+        if ($errors !== [] || $logoError !== null)
+        {
+            Upload::forget($logo);
+            $this->setFlash('settings_form', $typed);
+            $this->refuse($errors === [] ? $logoError : reset($errors), $back, 422);
+        }
 
     //93-141
     
