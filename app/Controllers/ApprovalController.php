@@ -56,5 +56,16 @@ class ApprovalController extends Controller
         ]);
     }
 
+    if ($trip === null || !in_array($answer, ['approve', 'decline'], true))
+        {
+            $this->refuse('That request isn\'t one for your ' . strtolower(word('student')) . '.', $back, 404);   // Same message for one that never existed
+        }
+
+        if ($trip['reply_by'] < date('Y-m-d'))
+        {
+            $this->refuse('The reply-by date has passed: please speak to the ' . strtolower(word('institution')) . '.', $back, 409);
+        }
+
+
     }
 }
