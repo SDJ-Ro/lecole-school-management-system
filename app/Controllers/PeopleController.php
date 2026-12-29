@@ -82,6 +82,11 @@ class PeopleController extends Controller
     public function students(string $role): void
     {
         $user = $this->requireRole($role);
+
+        if (!can('people.own_students'))
+        {
+            $this->refuse('You are not allowed to see this page.', "/{$role}", 403);
+        }
 //90-98
 
         $search = $this->queryText('q');
@@ -91,7 +96,29 @@ class PeopleController extends Controller
             'query'   => array_filter(['q' => $search]),
         ]);
     }
-//145-150
+    //110-130
+    // An unknown id and one this role doesn't manage get the same answer
+        if ($person === null || !array_key_exists($person['role'], $this->tabs()))
+        {
+            $this->refuse('That account no longer exists.', $back, 404);
+        }
+
+        if (!in_array($this->postText('status', 3), ['on', 'off'], true))
+        {
+            $this->refuse('Please choose Active or Deactivated.', $back, 422);
+        }
+
+        if (!$on && $person['role'] === 'parent' && ($children = $people->activeChildren($person['id'])) > 0)
+        {
+            $this->refuse("{$person['full_name']} still has {$children} " . strtolower($children === 1 ? word('student') : plural('student'))
+                . ' at the ' . strtolower(word('institution')) . '. Every ' . strtolower(word('student')) . ' needs an active ' . strtolower(word('parent')) . '.', $back, 422);
+        }
+
+        if (!$on && $person['role'] === 'teacher' && $this->handoverRows($people->duties($person['id']), []) !== [])
+        {
+            $this->sendJson(['ok' => false, 'message' => "Hand over {$person['full_name']}'s duties first.", 'handover' => "/{$role}/people/handover?id={$person['id']}"], 422);
+        }
+//145-155
 // GET /{role}/people/profile, answers with JSON
     public function profile(string $role): never
     {
@@ -110,7 +137,18 @@ class PeopleController extends Controller
         $user   = $this->requireRole($role);
         $people = new PeopleModel();
         $person = $people->find((int) $this->queryText('id', 11));
-//172-184
+        // An unknown id and one this role doesn't manage get the same answer
+        if ($person === null || !array_key_exists($person['role'], $this->tabs()))
+        {
+            $this->refuse('That account no longer exists.', "/{$role}/people", 404);
+        }
+
+        //168-171
+        if (!can('people.own_students') || $person === null || $person['role'] !== 'student' || !$people->teaches($user['id'], $person['id']))
+        {
+            $this->refuse('That account no longer exists.', "/{$role}/students", 404);
+        }
+//172-189
 
         $this->sendProfile($person, null, '', $people->isClassTeacherOf($user['id'], $person['id']) ? null : 'subject_teacher');
     }
@@ -122,7 +160,12 @@ class PeopleController extends Controller
         $back   = "/{$role}/people";
         $people = new PeopleModel();
         $person = $people->find((int) $this->postText('id', 11));
-//190-222
+        // An unknown id and one this role doesn't manage get the same answer
+        if ($person === null || !array_key_exists($person['role'], $this->tabs()))
+        {
+            $this->refuse('That account no longer exists.', $back, 404);
+        }
+//190-226
 
         $labels = $this->editable($person['role']);
         $values = [];
@@ -154,6 +197,11 @@ class PeopleController extends Controller
         if ($problem !== null)
         {
             $problems[] = $problem;
+        }
+
+        if ($problems !== [])
+        {
+            $this->refuse(reset($problems), $back, 422);
         }
 //227-247
 
@@ -195,6 +243,30 @@ class PeopleController extends Controller
         ]);
         $this->sendJson(['ok' => true, 'html' => ob_get_clean()]);
     }
+
+    //286-300
+    if ($to !== null && !isset($teachers[$to]))
+            {
+                $this->refuse('Please choose a ' . strtolower(word('teacher')) . ' from the list.', $back, 422);
+            }
+
+            if ($row['type'] === 'homeroom')
+            {
+                if ($to !== null && ($other = $classes->classTeacherOf($to)) !== null)
+                {
+                    $this->refuse("{$teachers[$to]['name']} is already the " . strtolower(word('class') . ' ' . word('teacher')) . " of {$other}.", $back, 422);
+                }
+
+                $duties['homeroom']['to'] = $to;
+                continue;
+            }
+
+    //316-319
+    if (count($subjects) > $max)
+            {
+                $this->refuse("That would give {$teachers[$to]['name']} more than {$max} different " . strtolower(plural('subject')) . '.', $back, 422);
+            }
+    
 //328-443
 // With no $editorRole the profile is view only
     // $partial asks for a shorter student profile, or null for all of it
@@ -410,12 +482,18 @@ class PeopleController extends Controller
         return $labels;
     }
 
-//543-547
+//543-551
 // An unknown id, someone who isn't a teacher, or a role without the teachers tab all get the same answer
     private function leavingTeacher(PeopleModel $people, int $id, string $back): array
     {
         $person = $people->find($id);
-//552-600
+
+        
+        if ($list === 'subjects')
+        {
+            $subjects = (new PeopleModel())->rowLists('teacher', [$person['id']])[$person['id']]['subjects'] ?? [];
+
+//552-604
 
         return $person;
     }
@@ -464,6 +542,10 @@ class PeopleController extends Controller
     protected function guard(string $role): array
     {
         $user = $this->requireRole($role);
+        if (!can('people.directory'))
+        {
+            $this->refuse('You are not allowed to see this page.', "/{$role}", 403);
+        }
 //605-632
 
         return $user;
