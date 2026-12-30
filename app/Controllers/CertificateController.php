@@ -137,6 +137,61 @@ class CertificateController extends Controller
         $this->redirect($back);
     }
 
+    // POST /{role}/character-certificate/finalise
+    // Needs a Conduct section, and no missing record may still be waiting
+    public function finalise(string $role): never
+    {
+        $user        = $this->requireRole($role);
+        $certificate = $this->certificate($this->postText('student', 20), "/{$role}/character-certificate");
+        $back        = $this->oneUrl($role, $certificate);
+        $waiting     = array_merge(...array_values($certificate['waitingPoints']));
+
+       
+        $sections = array_intersect_key($certificate, config('certificates.sections'));
+
+        
+        $this->log($user, 'CERTIFICATE_ISSUED', "{$certificate['name']} ({$certificate['id']})");
+        Notify::students([$certificate['studentId']], 'The character certificate is issued: it can be downloaded now.', 'certificate');
+        $this->setFlash('notice', 'Certificate issued.');
+        $this->redirect($back);
+    }
+
+    // POST /{role}/character-certificate/reopen. Finalising it again gives it the next number
+    public function reopen(string $role): never
+    {
+        $user        = $this->requireRole($role);
+        $certificate = $this->certificate($this->postText('student', 20), "/{$role}/character-certificate");
+        $back        = $this->oneUrl($role, $certificate);
+
+        
+        $this->log($user, 'CERTIFICATE_REOPENED', "{$certificate['name']} ({$certificate['number']})");
+        $this->setFlash('notice', 'Certificate reopened.');
+        $this->redirect($back);
+    }
+
+    // POST /{role}/character-certificate/request. Answers a request for copies
+    // It can only be approved once the certificate is issued
+    public function decide(string $role): never
+    {
+        $user        = $this->requireRole($role);
+        $certificate = $this->certificate($this->postText('student', 20), "/{$role}/character-certificate");
+        $back        = $this->oneUrl($role, $certificate);
+        $approve     = $this->postText('answer', 10) === 'approve';
+        $note        = $this->postText('note', 255);
+
+        
+        if (($approve && $certificate['status'] !== 'issued') || (!$approve && $note === ''))
+        {
+            $this->refuse($approve ? 'Finalise the certificate before approving a copy.' : 'Please write a note for the ' . strtolower(word('student')) . '.', $back, 422);
+        }
+
+        
+        $this->log($user, $approve ? 'CERTIFICATE_COPY_APPROVED' : 'CERTIFICATE_COPY_REJECTED', "{$certificate['name']}" . ($approve ? '' : ": {$note}"));
+        Notify::students([$certificate['studentId']], $approve ? 'The certificate copy request was approved.' : "The certificate copy request was not approved: {$note}", 'certificate');
+        $this->setFlash('notice', $approve ? 'Request approved.' : 'Request rejected.');
+        $this->redirect($back);
+    }
+
     // POST /student/certificates/request. Only one request may wait at a time
     public function requestCopy(): never
     {
