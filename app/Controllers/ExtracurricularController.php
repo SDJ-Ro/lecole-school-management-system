@@ -53,6 +53,93 @@ class ExtracurricularController extends Controller
         $this->page("{$role}/extracurricular", $user, $data);
     }
 
+    // POST /{role}/extracurricular/save
+    // Without an id it adds a new programme, otherwise it saves one part of it
+    public function save(string $role): never
+    {
+        $user   = $this->requireRole($role);
+        $model  = new ExtracurricularModel();
+        $id     = (int) $this->postText('id', 11) ?: null;
+        $row    = $id === null ? null : $model->find($id);
+        $part   = $id === null ? 'new' : $this->postText('part', 20);
+        $back   = $id === null ? "/{$role}/extracurricular" : $this->programmeUrl($role, $id);
+        $manage = can('extracurricular.manage');
+        $runs   = $row !== null && $this->runs($row, $user);
+
+        // What each form may change, and who may send it
+        $fields = match (true)
+        {
+            $part === 'new' && $manage                => ['name', 'type', 'teacher', 'age_group_limit', 'description'],
+            $part === 'programme' && $manage          => ['name', 'type', 'category', 'description', 'cover', 'uses_age_groups', 'open_to', 'lowest_grade', 'is_open',
+                                                          'age_group_limit', 'teacher', 'coach_name', 'coach_specialty', 'coach_email', 'coach_phone'],
+            $part === 'programme' && $runs            => ['description', 'cover'],
+            $part === 'teacher' && $manage            => ['teacher'],
+            $part === 'coach' && $manage              => ['coach_name', 'coach_specialty', 'coach_email', 'coach_phone'],
+            $part === 'details' && ($manage || $runs) => ['schedule', 'venue'],
+            default                                   => $this->refuse('You can\'t change that programme.', $back, 403),
+        };
+
+        $values  = $this->programmeValues($fields, $row, $back);
+        $teacher = in_array('teacher', $fields, true) ? $values['teacher'] : false;   // False when this form has no teacher field
+        unset($values['teacher']);
+
+        if ($id === null)
+        {
+            $values['uses_age_groups'] = $values['type'] === 'sport' ? '1' : '0';   // A new club starts without age groups
+            $approved                  = can('extracurricular.approve');
+            $id       = $model->add($values, $teacher, $approved, $user['id']);
+            $this->log($user, 'PROGRAMME_ADDED', $values['name'] . ($approved ? '' : ' (waits for approval)'));
+            $this->setFlash('notice', $approved ? 'Programme created.' : 'Programme created. It waits for the admin\'s approval.');
+            $this->redirect($this->programmeUrl($role, $id));
+        }
+
+        $this->keepingUploads(fn () => $model->update($id, $values), [$values['cover_url'] ?? null]);
+
+        if (isset($values['cover_url']))
+        {
+            Upload::forget($row['cover_url']);   // Only deletes uploaded files, never the built-in photos
+        }
+
+        if ($teacher !== false && $teacher !== $row['tic_id'])
+        {
+            (new Assignments())->setTeacherInCharge($id, $teacher);
+        }
+
+        $this->log($user, 'PROGRAMME_UPDATED', ($values['name'] ?? $row['name']) . " ({$part})");
+        $this->setFlash('notice', match ($part)
+        {
+            'teacher' => words('{Teacher} in Charge changed.'),
+            'details' => 'Details saved.',
+            default   => 'Programme saved.',
+        });
+        $this->redirect($this->postText('back', 10) === 'list' ? "/{$role}/extracurricular" : $back);
+    }
+
+    // POST /{role}/extracurricular/review
+    // A rejected programme is removed, and the Audit Log keeps it with the reason
+    public function review(string $role): never
+    {
+        $user     = $this->requireRole($role);
+        $back     = "/{$role}/extracurricular";
+        $model    = new ExtracurricularModel();
+        $row      = $model->find((int) $this->postText('id', 11));
+        $decision = $this->postText('decision', 10);
+        $note     = $this->postText('note', 255);
+
+        if ($decision === 'approve')
+        {
+            $model->approve($row['id'], $user['id']);
+            $this->log($user, 'PROGRAMME_APPROVED', $row['name']);
+            $this->setFlash('notice', 'Programme approved.');
+            $this->redirect($back);
+        }
+
+        $this->log($user, 'PROGRAMME_REJECTED', "{$row['name']}: {$note}");
+        $model->remove($row['id']);
+        $this->setFlash('notice', 'Programme rejected.');
+        $this->redirect($back);
+    }
+
     // GET /{role}/extracurricular/member, answers with JSON
     // Shows one member's view of the programme
     // An unknown student and one who isn't a member get the same answer
