@@ -156,6 +156,62 @@ class ExtracurricularModel extends Model
         return $statement->fetch() ?: null;
     }
 
+    // Waits for the admin unless it is approved already
+    public function add(array $values, ?int $teacherId, bool $approved, int $by): int
+    {
+        return $this->transaction(function () use ($values, $teacherId, $approved, $by): int
+        {
+            $values  = array_intersect_key($values, array_flip(self::COLUMNS)) + ['review' => $approved ? 'approved' : 'pending', 'created_by' => $by];
+            $columns = array_keys($values);
+
+            $this->db->prepare('INSERT INTO extracurriculars (' . implode(', ', $columns) . ') VALUES (:' . implode(', :', $columns) . ')')->execute($values);
+            $id = (int) $this->db->lastInsertId();
+
+            (new Assignments())->setTeacherInCharge($id, $teacherId);
+
+            return $id;
+        });
+    }
+
+    // A new name also renames the honours board tag on its achievements
+    public function update(int $id, array $values): void
+    {
+        $values = array_intersect_key($values, array_flip(self::COLUMNS));
+
+        if ($values === [])
+        {
+            return;
+        }
+
+        $this->transaction(function () use ($id, $values): void
+        {
+            $sets = implode(', ', array_map(fn (string $column): string => "{$column} = :{$column}", array_keys($values)));
+            $this->db->prepare("UPDATE extracurriculars SET {$sets} WHERE id = :id")->execute($values + ['id' => $id]);
+
+            if (isset($values['name']))
+            {
+                $this->db->prepare('UPDATE achievements SET category = :name WHERE extracurricular_id = :id')->execute(['name' => $values['name'], 'id' => $id]);
+            }
+        });
+    }
+
+    public function approve(int $id, int $by): void
+    {
+        $this->db->prepare("UPDATE extracurriculars SET review = 'approved', reviewed_by = :by, reviewed_at = NOW() WHERE id = :id AND review = 'pending'")
+            ->execute(['by' => $by, 'id' => $id]);
+    }
+
+    public function archive(int $id, int $by): void
+    {
+        $this->db->prepare('UPDATE extracurriculars SET archived_at = NOW(), archived_by = :by WHERE id = :id AND archived_at IS NULL')
+            ->execute(['by' => $by, 'id' => $id]);
+    }
+
+    public function restore(int $id): void
+    {
+        $this->db->prepare('UPDATE extracurriculars SET archived_at = NULL, archived_by = NULL WHERE id = :id')->execute(['id' => $id]);
+    }
+
     // Requests waiting for any parent of their children, plus the ones this parent already answered
     public function forParent(int $parentId): array
     {
