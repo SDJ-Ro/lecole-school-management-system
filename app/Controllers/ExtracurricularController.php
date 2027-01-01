@@ -140,6 +140,32 @@ class ExtracurricularController extends Controller
         $this->redirect($back);
     }
 
+    // POST /{role}/extracurricular/archive. Sending restore brings it back
+    // An archived programme is hidden from the lists and nobody can join, but its history is kept
+    public function archive(string $role): never
+    {
+        $user    = $this->requireRole($role);
+        $model   = new ExtracurricularModel();
+        $row     = $model->find((int) $this->postText('id', 11));
+        $restore = $this->postText('restore', 1) === '1';
+
+        if ($restore)
+        {
+            $model->restore($row['id']);   // Old memberships stay ended, so students have to ask again
+        }
+        else
+        {
+            $members = array_column($model->people($row['id'], 'member'), 'id');   // Read before their memberships end
+            $model->archive($row['id'], $user['id']);
+            $model->endMemberships($row['id'], null, 'archived', $user['id']);
+            Notify::students($members, "{$row['name']} has closed: its memberships have ended.", 'clubs');
+        }
+
+        $this->log($user, $restore ? 'PROGRAMME_RESTORED' : 'PROGRAMME_ARCHIVED', $row['name']);
+        $this->setFlash('notice', $restore ? "{$row['name']} restored." : "{$row['name']} archived.");
+        $this->redirect($restore ? $this->programmeUrl($role, $row['id']) : "/{$role}/extracurricular?type=archived");
+    }
+
     // GET /{role}/extracurricular/member, answers with JSON
     // Shows one member's view of the programme
     // An unknown student and one who isn't a member get the same answer
@@ -246,5 +272,68 @@ class ExtracurricularController extends Controller
     {
         return can('extracurricular.manage') || $this->runs($row, $user);
     }
+
+    private function teacherOptions(): array
+    {
+        return TeacherChoices::options((new ClassModel())->teachers(), false);
+    }
+
+    // The teacher is an id, or null when nobody is chosen yet
+    // The cover is only included when a photo was chosen
+    private function programmeValues(array $fields, ?array $row, string $back): array
+    {
+        $sent   = [];
+        $rules  = [
+            'name'            => 'required|max:100',
+            'type'            => 'required|in:' . implode(',', array_keys(config('extracurricular.types'))),
+            'category'        => 'in:' . implode(',', config('extracurricular.categories')),
+            'description'     => 'max:1000',
+            'age_group_limit' => 'number|between:1,1000',
+            'uses_age_groups' => 'in:0,1',
+            'open_to'         => 'in:everyone,boys,girls',
+            'lowest_grade'    => 'in:' . implode(',', array_column((new ClassModel())->grades(), 'number')),
+            'is_open'         => 'in:0,1',
+            'coach_name'      => 'max:150',
+            'coach_specialty' => 'max:150',
+            'coach_email'     => 'email|max:191',
+            'coach_phone'     => 'max:30',
+            'schedule'        => 'max:150',
+            'venue'           => 'max:150',
+        ];
+
+        foreach (array_diff($fields, ['teacher', 'cover']) as $field)
+        {
+            $sent[$field] = $this->postText($field, 1000);
+        }
+
+        $labels = ['age_group_limit' => 'Limit of ' . strtolower(plural('student')) . ' per age group', 'coach_email' => 'Coach email',
+                   'lowest_grade' => 'Lowest ' . strtolower(word('grade'))];
+        // Only check what was filled in, and the required ones
+        $checked = array_filter($sent, fn (string $value, string $field): bool => $value !== '' || str_contains($rules[$field], 'required'), ARRAY_FILTER_USE_BOTH);
+
+        // Empty optional fields are saved as null
+        // A setting that must have a value keeps its old one when it comes back empty
+        foreach (['age_group_limit', 'lowest_grade', 'category'] as $optional)
+        {
+            if (array_key_exists($optional, $sent) && $sent[$optional] === '')
+            {
+                $sent[$optional] = null;
+            }
+        }
+
+        foreach (['uses_age_groups', 'open_to', 'is_open'] as $setting)
+        {
+            if (($sent[$setting] ?? null) === '')
+            {
+                unset($sent[$setting]);
+            }
+        }
+
+        if (($sent['type'] ?? $row['type'] ?? '') === 'sport' && array_key_exists('uses_age_groups', $sent))
+        {
+            $sent['uses_age_groups'] = '1';
+        }
+
+        return $sent;
     }
 }
