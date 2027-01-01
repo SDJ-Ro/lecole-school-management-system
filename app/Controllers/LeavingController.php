@@ -79,6 +79,56 @@ class LeavingController extends Controller
         $this->redirect($back . ($yes ? '?status=approved' : '?status=declined'));
     }
 
+    // POST /{role}/leaving. Sets a new leaving date, or cancels it
+    public function change(string $role): never
+    {
+        $user     = $this->requireRole($role);
+        $back     = "/{$role}/people";
+        $requests = new LeaveRequestModel();
+        $student  = (new PeopleModel())->find((int) $this->postText('student', 11));
+        $latest   = $student === null ? null : $requests->latest($student['id']);
+
+        $date = $this->postText('action', 10) === 'cancel' ? null : $this->sentDate($back);
+        $requests->change($latest['id'], $date);
+
+        $this->log($user, $date === null ? 'LEAVE_CANCELLED' : 'LEAVE_DATE_CHANGED', "{$student['full_name']} — " . ($date ?? $latest['leaving_on']));
+        $this->setFlash('notice', $date === null ? 'Leaving cancelled.' : 'Leaving date changed.');
+        $this->redirect($back);
+    }
+
+    // POST /{role}/leaving/left. For a student who left without asking, so no parent approval is needed
+    // The date is the day they last came, today or earlier this school year
+    public function leftWithoutNotice(string $role): never
+    {
+        $user    = $this->requireRole($role);
+        $back    = "/{$role}/people";
+        $student = (new PeopleModel())->find((int) $this->postText('student', 11));
+        $date    = $this->postText('date', 10);
+        $years   = new SchoolYear();
+        $first   = $years->terms($years->current())[1]['starts_on'] ?? date('Y-01-01');   // This school year's first day
+
+        $note = $this->postText('note', 500);
+
+        $this->log($user, 'LEFT_WITHOUT_NOTICE', "{$student['full_name']} — {$date}" . ($note !== '' ? ": {$note}" : ''));
+        Notify::parents([$student['id']], 'The ' . strtolower(word('institution')) . " recorded that {$student['first_name']} left on "
+            . date(country('date_format'), strtotime($date)) . '.', 'leaving');
+        $this->setFlash('notice', 'Leaving saved.');
+        $this->redirect($back);
+    }
+
+    private function sentValues(string $back): array
+    {
+        $values = ['date' => $this->sentDate($back), 'reason' => $this->postText('reason', 30), 'note' => $this->postText('note', 500)];
+
+        return ['note' => $values['note'] === '' ? null : $values['note']] + $values;
+    }
+
+    private function sentDate(string $back): string
+    {
+        $date     = $this->postText('date', 10);
+        $earliest = date('Y-m-d', strtotime('+1 day'));
+        $latest   = date('Y-m-d', strtotime('+' . config('leaving.latest_days') . ' days'));
+
         return $date;
     }
 }
