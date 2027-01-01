@@ -66,6 +66,14 @@ class ExtracurricularController extends Controller
 
         (new PeopleController())->sendProfile($person, null, '', 'club');
     }
+    {
+            $this->refuse('That programme does not exist.', "/{$role}/extracurricular", 404);
+        }
+
+        if ($row !== null && $row['archived_at'] !== null)
+        {
+            $this->refuse('That programme is archived: restore it first.', $back, 409);
+        }
 
     // Those who manage programmes also see the ones waiting for approval
     protected function listPage(array $user, string $role, string $listPath, array $listKeep): array
