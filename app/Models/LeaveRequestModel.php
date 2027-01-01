@@ -21,7 +21,66 @@ class LeaveRequestModel extends Model
         return $statement->fetch() ?: null;
     }
 
- 
+    // A request started by a parent is approved at once
+    // Returns false when the student already has an open request
+    public function ask(int $studentId, string $leavingOn, string $reason, ?string $note, int $askedBy, bool $approved): bool
+    {
+        return $this->transaction(function () use ($studentId, $leavingOn, $reason, $note, $askedBy, $approved): bool
+        {
+            // Locks the rows so two requests sent at once can't both get in
+            $open = $this->db->prepare("SELECT COUNT(*) FROM leave_requests WHERE student_id = :id AND status IN ('parent', 'approved') FOR UPDATE");
+            $open->execute(['id' => $studentId]);
+
+            if ((int) $open->fetchColumn() > 0)
+            {
+                return false;
+            }
+
+            $this->db->prepare(
+                'INSERT INTO leave_requests (student_id, leaving_on, reason, note, status, asked_by, answered_by, answered_at)
+                 VALUES (:student, :leaving, :reason, :note, :status, :by, :answerer, :answered)'
+            )->execute([
+                'student' => $studentId, 'leaving' => $leavingOn, 'reason' => $reason, 'note' => $note, 'status' => $approved ? 'approved' : 'parent',
+                'by' => $askedBy, 'answerer' => $approved ? $askedBy : null, 'answered' => $approved ? date('Y-m-d H:i:s') : null,
+            ]);
+
+            return true;
+        });
+    }
+
+    // Returns false when it is no longer waiting
+    public function cancel(int $requestId): bool
+    {
+        $statement = $this->db->prepare("UPDATE leave_requests SET status = 'cancelled' WHERE id = :id AND status = 'parent'");
+        $statement->execute(['id' => $requestId]);
+
+        return $statement->rowCount() === 1;
+    }
+
+    // Returns false when it is no longer waiting
+    public function answer(int $requestId, int $parentId, bool $yes, ?string $note): bool
+    {
+        $statement = $this->db->prepare(
+            "UPDATE leave_requests SET status = :status, answered_by = :parent, parent_note = :note, answered_at = NOW()
+             WHERE id = :id AND status = 'parent'"
+        );
+        $statement->execute(['status' => $yes ? 'approved' : 'declined', 'parent' => $parentId, 'note' => $note, 'id' => $requestId]);
+
+        return $statement->rowCount() === 1;
+    }
+
+    // With no leaving date given, the request is cancelled
+    // Returns false when it is not approved
+    public function change(int $requestId, ?string $leavingOn): bool
+    {
+        $statement = $leavingOn === null
+            ? $this->db->prepare("UPDATE leave_requests SET status = 'cancelled' WHERE id = :id AND status = 'approved'")
+            : $this->db->prepare("UPDATE leave_requests SET leaving_on = :leaving WHERE id = :id AND status = 'approved'");
+        $statement->execute(['id' => $requestId] + ($leavingOn === null ? [] : ['leaving' => $leavingOn]));
+
+        return $statement->rowCount() === 1;
+    }
+
     public function hasParent(int $studentId): bool
     {
         $statement = $this->db->prepare('SELECT 1 FROM student_parents WHERE student_account_id = :id LIMIT 1');
