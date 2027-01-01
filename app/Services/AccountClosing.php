@@ -88,3 +88,82 @@ final class AccountClosing
             'download' => $leaving['closes_on'] === null ? null : ($own ? '/student/certificates/pdf' : '/parent/child-profile/certificate-pdf'),
         ];
     }
+
+    // Leave has started but the certificate is not issued or a request is still waiting
+    public static function waitingBeforeClosing(array $row): bool
+    {
+        $waiting = ($row['status'] ?? 'draft') !== 'issued' || $row['waiting_requests'] > 0 || $row['waiting_records'] > 0;
+        $leaving = self::forStudent((int) $row['id']);
+
+        return $waiting && $leaving !== null && $leaving['from'] <= date('Y-m-d');
+    }
+
+    private static function work(int $studentId): ?array
+    {
+        // Already closed once, so an admin switched it back on
+        if ((new PeopleModel())->closedDay($studentId) !== null)
+        {
+            return null;
+        }
+
+        $choices = [];
+        $leave   = (new LeaveRequestModel())->latest($studentId);
+
+        if ($leave !== null && $leave['status'] === 'approved')
+        {
+            $choices[] = ['why' => 'leaving', 'from' => substr((string) ($leave['answered_at'] ?? $leave['created_at']), 0, 10),
+                          'earliest' => self::plusDays($leave['leaving_on'], rule('closing.leaver_days'))];
+        }
+
+        $lastDay = self::graduationDay($studentId);
+
+        if ($lastDay !== null)
+        {
+            $choices[] = ['why' => 'graduating', 'from' => $lastDay, 'earliest' => self::plusDays($lastDay, rule('closing.graduate_days'))];
+        }
+
+        if ($choices === [])
+        {
+            return null;
+        }
+
+        usort($choices, fn (array $a, array $b): int => $a['earliest'] <=> $b['earliest']);
+        $leaving     = $choices[0];
+        $certificate = (new CertificateModel())->find($studentId);
+        $issued      = ($certificate['status'] ?? '') === 'issued' ? substr((string) $certificate['issued_at'], 0, 10) : null;
+
+        return $leaving + ['closes_on' => $issued === null ? null : max($leaving['earliest'], self::plusDays($issued, rule('closing.after_issue_days')))];
+    }
+
+    // Returns null when the student is not in the last grade or is held back
+    private static function graduationDay(int $studentId): ?string
+    {
+        $years = (new TermMarkModel())->yearsOf($studentId);
+        $last  = end($years);
+
+        if ($last === false || (int) $last['grade_number'] < (int) config('white_label.academic.grade_numbers.last'))
+        {
+            return null;
+        }
+
+        $year    = (int) $last['year'];
+        $average = (new TermMarkModel())->yearAverages($year)[$studentId] ?? null;
+
+        if ($average !== null && $average < rule('no_promotion.average', $year))
+        {
+            return null;
+        }
+
+        return (new SchoolYear())->lastDay($year);
+    }
+
+    private static function lastChild(int $parentId): bool
+    {
+        return (new PeopleModel())->activeChildren($parentId) <= 1;
+    }
+
+    private static function plusDays(string $day, int $days): string
+    {
+        return date('Y-m-d', strtotime("{$day} +{$days} days"));
+    }
+}
