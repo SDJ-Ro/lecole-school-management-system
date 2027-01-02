@@ -100,6 +100,77 @@ class ExtracurricularModel extends Model
         return $birthdays;
     }
 
+    // The parent is asked first
+    // After any no, the same row is used again
+    public function ask(int $id, int $studentId): void
+    {
+        $this->db->prepare(
+            "INSERT INTO extracurricular_members (extracurricular_id, student_id, status, requested_by) VALUES (:id, :student, 'parent', 'student')
+             ON DUPLICATE KEY UPDATE status = 'parent', requested_by = 'student', parent_id = NULL, parent_answered_at = NULL,
+                                     parent_note = NULL, declined_by = NULL, teacher_note = NULL"
+        )->execute(['id' => $id, 'student' => $studentId]);
+    }
+
+    // Returns false when someone else answered first
+    // A declined student may ask again
+    public function decide(int $id, int $studentId, bool $accept, ?string $note, ?int $teamId = null): bool
+    {
+        return $this->transaction(function () use ($id, $studentId, $accept, $note, $teamId): bool
+        {
+            $statement = $this->db->prepare(
+                "UPDATE extracurricular_members
+                 SET status = IF(:accept, 'member', 'declined'), joined_on = IF(:accept2, CURDATE(), NULL),
+                     declined_by = IF(:accept3, NULL, 'teacher'), teacher_note = :note
+                 WHERE extracurricular_id = :id AND student_id = :student AND status = 'teacher'"
+            );
+            $statement->execute(['accept' => (int) $accept, 'accept2' => (int) $accept, 'accept3' => (int) $accept, 'note' => $note, 'id' => $id, 'student' => $studentId]);
+            $answered = $statement->rowCount() === 1;
+
+            if ($answered && $accept && $teamId !== null)
+            {
+                (new TeamModel())->assign($teamId, $studentId);
+            }
+
+            return $answered;
+        });
+    }
+
+    // Members move to the history, and waiting requests are removed
+    // The reason is removed, archived or left_school
+    // With no person given, the system did it, for example when a leaving date passed
+    public function endMemberships(?int $id, ?int $studentId, string $why, ?int $by): void
+    {
+     
+    
+        $where  = implode(' AND ', array_filter([$id !== null ? 'extracurricular_id = :id' : null, $studentId !== null ? 'student_id = :student' : null]));
+        $values = array_filter(['id' => $id, 'student' => $studentId], fn (?int $value): bool => $value !== null);
+
+        $this->transaction(function () use ($where, $values, $why, $by): void
+        {
+            $members = $this->db->prepare("SELECT extracurricular_id, student_id FROM extracurricular_members WHERE status = 'member' AND {$where}");
+            $members->execute($values);
+
+            foreach ($members->fetchAll() as $member)
+            {
+                (new TeamModel())->leaveAll($member['extracurricular_id'], $member['student_id']);
+            }
+
+            $this->db->prepare(
+                "INSERT INTO extracurricular_member_history (extracurricular_id, student_id, joined_on, left_on, left_why, ended_by)
+                 SELECT extracurricular_id, student_id, joined_on, CURDATE(), :why, :by
+                 FROM extracurricular_members WHERE status = 'member' AND {$where}"
+            )->execute($values + ['why' => $why, 'by' => $by]);
+
+            $this->db->prepare("DELETE FROM extracurricular_members WHERE {$where}")->execute($values);
+        });
+    }
+    //143-146
+    if ($id === null && $studentId === null)
+        {
+            throw new \LogicException('endMemberships() needs a programme, a student, or both.');   // Never ends everyone's memberships at once
+        }
+
+
     // Running programmes and members only
     public function classActivity(int $classId): array
     {
@@ -210,6 +281,11 @@ class ExtracurricularModel extends Model
     public function restore(int $id): void
     {
         $this->db->prepare('UPDATE extracurriculars SET archived_at = NULL, archived_by = NULL WHERE id = :id')->execute(['id' => $id]);
+    // A rejected programme never ran, so nothing depends on it
+    // The audit log keeps the reason
+    public function remove(int $id): void
+    {
+        $this->db->prepare("DELETE FROM extracurriculars WHERE id = :id AND review = 'pending'")->execute(['id' => $id]);
     }
 
     // Requests waiting for any parent of their children, plus the ones this parent already answered
@@ -231,6 +307,22 @@ class ExtracurricularModel extends Model
         $statement->execute(['parent' => $parentId, 'answeredBy' => $parentId]);
 
         return $statement->fetchAll();
+    }
+
+    // Returns false when the other parent answered first
+    public function answer(int $extracurricularId, int $studentId, int $parentId, bool $yes, ?string $note): bool
+    {
+        $statement = $this->db->prepare(
+            "UPDATE extracurricular_members
+             SET status = IF(:yes, IF(requested_by = 'student', 'teacher', 'member'), 'declined'),
+                 declined_by = IF(:yes2, NULL, 'parent'), joined_on = IF(:yes3 AND requested_by = 'school', CURDATE(), NULL),
+                 parent_id = :parent, parent_answered_at = NOW(), parent_note = :note
+             WHERE extracurricular_id = :extracurricular AND student_id = :student AND status = 'parent'"
+        );
+        $statement->execute(['yes' => (int) $yes, 'yes2' => (int) $yes, 'yes3' => (int) $yes, 'parent' => $parentId, 'note' => $note,
+            'extracurricular' => $extracurricularId, 'student' => $studentId]);
+
+        return $statement->rowCount() === 1;
     }
 
         public function memberCounts(): array
@@ -274,3 +366,16 @@ class ExtracurricularModel extends Model
     
     }
 }
+
+//238-248
+// Ignores case, and archived programmes still hold their name
+    public function nameTaken(string $name, ?int $exceptId = null): bool
+    {
+        $statement = $this->db->prepare('SELECT 1 FROM extracurriculars WHERE LOWER(name) = LOWER(:name) AND id <> :except');
+        $statement->execute(['name' => $name, 'except' => $exceptId ?? 0]);
+
+        return (bool) $statement->fetchColumn();
+    }
+
+    // Waits for the admin unless it is approved already
+    public function add(array $values, ?int $teacherId, bool $approved, int $by): int

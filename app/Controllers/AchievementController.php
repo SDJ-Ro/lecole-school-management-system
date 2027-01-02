@@ -46,6 +46,18 @@ class AchievementController extends Controller
         $editing  = null;
         $requests = [];
 
+        if ($code !== '')
+        {
+            $chosen  = array_values($students)[0]
+                ?? $this->refuse('That ' . strtolower(word('student')) . ' is not in your list.', "/{$role}/achievements", 404);
+            $requests = $waiting[$chosen['id']] ?? [];
+
+            if ($this->queryText('edit') !== '')
+            {
+                $editing = $this->changeable((int) $this->queryText('edit', 11), $chosen, "/{$role}/achievements?student=" . rawurlencode($code));
+            }
+        }
+
         $this->page("{$role}/achievements", $user, [
             'role'     => $role,
             'students' => $students,
@@ -65,14 +77,28 @@ class AchievementController extends Controller
         $back    = "/{$role}/achievements?student=" . rawurlencode($student['code']);
         $old     = $this->postText('id', 11) === '' ? null : $this->changeable((int) $this->postText('id', 11), $student, $back);
 
+        // New ones here are only for the teacher's own class
+        // A club or sport member's new ones go on that programme's page
+        if ($old === null && $student['recordUrl'] !== null)
+        {
+            $this->refuse("Record this on the programme's page.", $back, 403);
+        }
         
         $here   = $old === null ? $back : "{$back}&edit={$old['id']}";   // Where a refusal goes back to
         $values = $this->recordValues($old, $here);
         $clash  = AchievementChecks::problem([$student['id']], $values['title'], $values['achieved_on'], $old['id'] ?? null);
 
+        if ($clash !== null)
+        {
+            $this->refuse($clash, $here, 422);
+        }
         
         [$file, $problem] = Upload::evidence($_FILES['proof'] ?? []);
 
+        if ($problem !== null)
+        {
+            $this->refuse($problem, $here, 422);
+        }
         
         if ($file !== null)
         {
@@ -123,15 +149,48 @@ class AchievementController extends Controller
         $student = $request === null ? null : ($this->cards($user, [], ['id' => $request['student_id']])[$request['student_id']] ?? null);
         $gone    = 'That request is no longer waiting.';
 
+        if ($student === null)
+        {
+            $this->refuse($gone, $this->answeredUrl($role), 404);
+        }
         
         $back     = $this->answeredUrl($role, $student['code']);
         $requests = new MissingRecordModel();
+
+        if ($this->postText('answer', 10) === 'reject')
+        {
+            $reason = $this->postText('note', 255);
+
+            if ($reason === '')
+            {
+                $this->refuse('Please give a reason.', $back, 422);
+            }
+
+            if (!$requests->answer($request['id'], false, null, $reason, $user['id']))
+            {
+                $this->refuse($gone, $back, 409);   // Someone else answered it a moment ago
+            }
+
+            $this->log($user, 'MISSING_RECORD_REJECTED', "{$request['title']} ({$student['name']}): {$reason}");
+            Notify::students([$student['id']], "Your missing record \"{$request['title']}\" was not added: {$reason}", 'certificate');
+            $this->setFlash('notice', 'Request rejected.');
+            $this->redirect($back);
+        }
 
         // A sport's or club's request becomes that programme's achievement
         $values = $this->recordValues(null, $back) + ['evidence_path' => $request['evidence_path'], 'evidence_name' => $request['evidence_name'],
             'extracurricular_id' => $request['extracurricular_id']];
         $clash  = AchievementChecks::problem([$student['id']], $values['title'], $values['achieved_on']);
 
+        if ($clash !== null)
+        {
+            $this->refuse($clash, $back, 422);
+        }
+
+        if (!$requests->approve($request['id'], $student['id'], $values, $user['id']))
+        {
+            $this->refuse($gone, $back, 409);
+        }
         
         $this->log($user, 'MISSING_RECORD_APPROVED', "{$values['title']} ({$student['name']}, {$values['achieved_on']})");
         Notify::students([$student['id']], "Your missing record was added: {$values['title']}.", 'achievements');
@@ -175,19 +234,40 @@ class AchievementController extends Controller
             'title'   => $this->postText('title', 150),
             'details' => $this->postText('details', 1000),
         ];
-
+        // A new record can't reach an issued certificate, so the office has to reopen it first
+        if (((new CertificateModel())->find($user['id'])['status'] ?? 'draft') === 'issued')
+        {
+            $this->refuse('Your certificate is already issued. Please ask the office.', $back, 409);
+        }
         
         $types  = config('achievements.request_types');
         $errors = Validator::check($sent, ['type' => 'required|in:' . implode(',', array_keys($types)), 'year' => 'required', 'title' => 'required',
             'details' => 'required'], ['type' => 'Record type', 'year' => words('Academic Year / {Grade}'), 'title' => 'Title / Role', 'details' => 'Details & Reason']);
 
+            if ($errors !== [])
+        {
+            $this->refuse(reset($errors), $back, 422);
+        }
             
         // Only a sport or club the student is a member of
         $programme = $types[$sent['type']]['programme'] ? (int) $this->postText('programme', 11) : null;
 
+        if ($programme !== null && !isset($requests->programmesOf($user['id'])[$programme]))
+        {
+            $this->refuse('Please choose one of your sports or clubs.', $back, 422);
+        }
         
+        if ($requests->waitingCount($user['id']) >= (int) config('achievements.waiting_requests'))
+        {
+            $this->refuse('You have ' . config('achievements.waiting_requests') . ' requests waiting already. Please wait for an answer first.', $back, 429);
+        }
+
         [$file, $problem] = Upload::evidence($_FILES['evidence'] ?? []);
 
+        if ($file === null)
+        {
+            $this->refuse($problem ?? 'Please attach your evidence.', $back, 422);
+        }
         
         $this->keepingUploads(fn () => $requests->send($user['id'], [
             'record_type' => $sent['type'], 'extracurricular_id' => $programme, 'school_year' => $sent['year'], 'title' => $sent['title'],
@@ -266,6 +346,11 @@ class AchievementController extends Controller
     {
         $achievement = (new AchievementModel())->find($achievementId);
 
+        if ($achievement === null || $achievement['extracurricular_id'] !== null || !in_array($student['id'], array_map('intval', array_column($achievement['students'], 'id')), true))
+        {
+            $this->refuse('That achievement does not exist.', $back, 404);
+        }
+
         return $achievement;
     }
 
@@ -285,7 +370,10 @@ class AchievementController extends Controller
             'level' => 'required|in:' . implode(',', country('achievement_levels')), 'description' => 'required'],
             ['type' => 'Achievement type', 'title' => 'Achievement title', 'date' => 'Date it occurred']);
 
-
+            if ($errors !== [] || $sent['date'] > date('Y-m-d'))
+        {
+            $this->refuse($errors !== [] ? reset($errors) : 'The date can\'t be in the future.', $back, 422);
+        }
             
         $keepCategory = $old !== null && AchievementTimeline::groupOf($old) === $sent['type'];
         $board        = HonoursBoard::value($old['level'] ?? null, $sent['level'], '');   // Null leaves it as it is
