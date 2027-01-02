@@ -102,7 +102,16 @@ class NoticeController extends Controller
         $notice = $this->manageable($user, (int) $this->postText('id'));
         $pin    = !$notice['pinned'];
 
+        if ($notice['review'] !== 'approved')
+        {
+            $this->refuse('Only approved notices can be pinned.', config("notices.board.{$role}.url"), 422);
+        }
 
+        if ($pin && (new NoticeModel())->countPinned((int) $notice['id']) >= config('notices.max_pinned'))
+        {
+            $this->refuse('Maximum of ' . config('notices.max_pinned') . ' notices can be pinned at a time. Please unpin an older notice first.',
+                config("notices.board.{$role}.url"), 422);
+        }
 
         (new NoticeModel())->setPinned((int) $notice['id'], $pin);
         $this->log($user, $pin ? 'NOTICE_PINNED' : 'NOTICE_UNPINNED', "#{$notice['id']} {$notice['title']}");
@@ -137,11 +146,27 @@ class NoticeController extends Controller
         $decision = $this->postText('decision', 10);
         $note     = $this->postText('note', 255);
 
+        if ($notice === null)
+        {
+            $this->refuse('That notice no longer exists.', $board, 404);
+        }
 
+        if (!in_array($decision, ['approve', 'reject'], true))
+        {
+            $this->refuse('Please choose Approve or Reject.', $board, 422);
+        }
 
+        if ($decision === 'reject' && $note === '')
+        {
+            $this->refuse('Please write a short reason, so the author knows what to change.', $board, 422);
+        }
 
         $approve = $decision === 'approve';
 
+        if (!(new NoticeModel())->review((int) $notice['id'], $approve, $approve ? null : $note, $user['id']))
+        {
+            $this->refuse('That notice was already decided.', $board, 409);
+        }
 
         $this->log($user, $approve ? 'NOTICE_APPROVED' : 'NOTICE_REJECTED', "#{$notice['id']} {$notice['title']}" . ($approve ? '' : ": {$note}"));
 
@@ -164,7 +189,15 @@ class NoticeController extends Controller
         $board  = config("notices.board.{$user['role']}.url");
         $notice = (new NoticeModel())->findFor($user, $id);
 
+        if ($notice === null)
+        {
+            $this->refuse('That notice no longer exists.', $board, 404);
+        }
 
+        if (!can_manage($notice))
+        {
+            $this->refuse('You can only change your own notices.', $board, 403);
+        }
 
         return $notice;
     }
@@ -370,6 +403,11 @@ class NoticeController extends Controller
             $errors[] = 'Maximum of ' . config('notices.max_pinned') . ' notices can be pinned at a time. Please unpin an older notice first.';
         }
 
+        if ($errors !== [])
+        {
+            $this->setFlash('notice_form', $values);
+            $this->refuse($errors[0], config("notices.board.{$role}.url") . ($existing === null ? '?post' : "?edit={$existing['id']}"), 422);
+        }
 
         return [
             'title'              => $values['title'],
