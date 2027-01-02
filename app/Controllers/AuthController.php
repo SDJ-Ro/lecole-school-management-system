@@ -100,7 +100,24 @@ class AuthController extends Controller
             $wrong();
         }
 
+        // From here on the person knew the password, so it is safe to say what is wrong with the account
+        if ($account['activation_status'] === 'INACTIVE')
+        {
+            $this->fail($back, ($account['closed_on'] === null ? 'This account has been deactivated.'
+                : 'This account closed on ' . date(country('date_format'), strtotime($account['closed_on'])) . '.')
+                . ' Please contact ' . school('support_email') . '.', $keep);
+        }
 
+        if ($account['role'] !== $role)
+        {
+            $label = config("portals.{$account['role']}.label");
+            $log->record('LOGIN_WRONG_PORTAL', $id, $account['identifier'], "{$account['role']} account tried the {$role} portal");
+
+            $this->fail($back, "This is a {$label} account.", $keep + ['error_link' => [
+                'href'  => "/auth/{$account['role']}?identifier=" . urlencode($account['identifier']),
+                'label' => "Go to {$label} Sign In",
+            ]]);
+        }
 
         $users->recordSuccessfulLogin($id);
         $log->record('LOGIN_SUCCESS', $id, $account['identifier'], "{$role} portal");
