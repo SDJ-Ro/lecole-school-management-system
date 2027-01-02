@@ -103,11 +103,20 @@ class AcademicController extends Controller
         $back    = $this->pageUrl($role);
         $numbers = config('white_label.academic.grade_numbers');
         $data    = ['number' => $this->postText('number', 3)];
+        $errors  = Validator::check($data, ['number' => "required|between:{$numbers['first']},{$numbers['last']}"], ['number' => word('grade') . ' number']);
         $classes = new ClassModel();
 
+        if ($errors !== [])
+        {
+            $this->refuse(reset($errors), $back, 422);
+        }
 
         $number = (int) $data['number'];
 
+        if ($classes->gradeNumberTaken($number))
+        {
+            $this->refuse(grade_name($number) . ' already exists.', $back, 422);
+        }
 
         $id      = $classes->addGrade($number);
         $covered = $this->stageFor($number, (new StageModel())->all()) !== null;
@@ -127,6 +136,22 @@ class AcademicController extends Controller
         $grade   = $classes->findGrade((int) $this->postText('grade_id')) ?? $this->refuse('That ' . strtolower(word('grade')) . ' no longer exists.', $back, 404);
         $name    = grade_name($grade['number']);
 
+        if ($this->postText('whole') === '1')
+        {
+            if ($grade['students'] > 0)
+            {
+                $this->refuse("{$name} still has {$grade['students']} " . strtolower($grade['students'] === 1 ? word('student') : plural('student')) . '. Move them first.', $back, 422);
+            }
+
+            if ($grade['past_students'] > 0)
+            {
+                $this->refuse("{$name} stays: earlier years' records point to it.", $back, 422);
+            }
+
+            $classes->deleteGrade($grade['id']);
+            $this->log($user, 'GRADE_DELETED', $name);
+            $this->done("{$name} deleted.", $back);
+        }
 
         // Only this grade's own classes, and only empty ones
         $chosen = [];
@@ -135,12 +160,28 @@ class AcademicController extends Controller
         {
             $class = $classes->find($classId);
 
+            if ($class === null || $class['grade_id'] !== $grade['id'])
+            {
+                $this->refuse('Please choose ' . strtolower(plural('class')) . " of {$name}.", $back, 422);
+            }
 
+            if ($class['students'] > 0)
+            {
+                $this->refuse("{$class['name']} still has {$class['students']} " . strtolower($class['students'] === 1 ? word('student') : plural('student')) . '. Move them first.', $back, 422);
+            }
 
+            if ($class['past_students'] > 0)
+            {
+                $this->refuse("{$class['name']} stays: earlier years' records point to it.", $back, 422);
+            }
 
             $chosen[$classId] = $class['name'];
         }
 
+        if ($chosen === [])
+        {
+            $this->refuse('Please choose what to delete.', $back, 422);
+        }
 
         $classes->deleteClasses(array_keys($chosen));
         $this->log($user, 'CLASSES_DELETED', implode(', ', $chosen));
@@ -168,6 +209,7 @@ class AcademicController extends Controller
             $this->refuse($message, $back, 422);
         };
 
+        $errors  = Validator::check($data, ['section' => 'required|max:10', 'capacity' => "required|between:{$size['min']},{$size['max']}"], ['capacity' => 'Places']);
         $name    = class_name($grade['number'], $data['section']);
         $teacher = $data['teacher'] === '' ? null : (int) $data['teacher'];
 
@@ -219,10 +261,22 @@ class AcademicController extends Controller
         $chosen  = $teacher === null ? null : ($classes->teachers()[$teacher] ?? null);
         $max     = (int) config('white_label.academic.max_subjects_per_teacher');
 
+        if (!isset($stage['subjects'][$subject]))
+        {
+            $this->refuse(words("That {subject} isn't part of ") . "{$class['name']}'s curriculum.", $back, 422);
+        }
 
         $name = $stage['subjects'][$subject];
 
+        if ($teacher !== null && $chosen === null)
+        {
+            $this->refuse('Please choose a ' . strtolower(word('teacher')) . ' from the list.', $back, 422);
+        }
 
+        if ($teacher !== null && count($classes->subjectsWith($teacher, $class['id'], $subject)) > $max)
+        {
+            $this->refuse("That would be more than {$max} different " . words('{subjects} for this {teacher}.'), $back, 422);
+        }
 
         (new Assignments())->setSubjectTeacher($class['id'], $subject, $teacher);
         $this->log($user, 'SUBJECT_TEACHER_SAVED', "{$class['name']} {$name}");
@@ -394,6 +448,10 @@ class AcademicController extends Controller
     {
         $user = $this->requireRole($role);
 
+        if (!can('academic.edit'))
+        {
+            $this->refuse('You are not allowed to change the academic structure.', "/{$role}", 403);
+        }
 
         return $user;
     }
