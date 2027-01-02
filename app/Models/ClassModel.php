@@ -74,6 +74,23 @@ class ClassModel extends Model
         return $statement->fetch() ?: null;
     }
 
+    public function gradeNumberTaken(int $number): bool
+    {
+        $statement = $this->db->prepare('SELECT 1 FROM grades WHERE sort_order = :number');
+        $statement->execute(['number' => $number]);
+
+        return (bool) $statement->fetchColumn();
+    }
+
+    // Ignores case and leaves out the class being edited
+    public function nameTaken(int $gradeId, string $name, ?int $exceptId = null): bool
+    {
+        $statement = $this->db->prepare('SELECT 1 FROM classes WHERE grade_id = :grade AND LOWER(name) = LOWER(:name) AND id <> :except');
+        $statement->execute(['grade' => $gradeId, 'name' => $name, 'except' => $exceptId ?? 0]);
+
+        return (bool) $statement->fetchColumn();
+    }
+
     // For each class, the teacher of each subject
     public function subjectTeachers(): array
     {
