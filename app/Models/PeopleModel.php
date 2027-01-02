@@ -330,6 +330,28 @@ class PeopleModel extends Model
         return $this->pairs('SELECT p.account_id, p.first_name FROM student_parents sp
             JOIN profiles p ON p.account_id = sp.student_account_id WHERE sp.parent_account_id = :me ORDER BY p.first_name', $parentId);
     }
+
+    public function identifierTaken(string $identifier, ?int $exceptId = null): bool
+    {
+        return $this->exists('SELECT 1 FROM user_accounts WHERE identifier = :value AND id <> :except', $identifier, $exceptId);
+    }
+
+    // Must be unique, because staff mail goes there
+    public function personalEmailTaken(string $email, ?int $exceptId = null): bool
+    {
+        return $this->exists('SELECT 1 FROM profiles WHERE personal_email = :value AND account_id <> :except', $email, $exceptId);
+    }
+
+    public function birthCertificateTaken(string $number, ?int $exceptId = null): bool
+    {
+        return $this->exists('SELECT 1 FROM student_details WHERE birth_certificate = :value AND account_id <> :except', $number, $exceptId);
+    }
+
+    public function nationalIdTaken(string $number, ?int $exceptId = null): bool
+    {
+        return $this->exists('SELECT 1 FROM profiles WHERE national_id = :value AND account_id <> :except', $number, $exceptId);
+    }
+
 //355-466
 public function teaching(int $teacherId): array
     {
@@ -443,6 +465,10 @@ public function teaching(int $teacherId): array
             $year        = (new SchoolYear())->placementYear();
             unset($details['class_id']);   // The class is a place, not a detail
 
+        if ($classId !== null && !$assignments->hasRoom($classId, $year))
+            {
+                throw new DomainException('This ' . strtolower(word('class')) . ' is full. Please choose another one.');
+            }
         //471-517
         
             // Students sign in with their code, staff with a school email and parents with their own email
@@ -503,6 +529,23 @@ public function teaching(int $teacherId): array
             unset($details['class_id']);   // The class is a place, not a detail
 
             $nowIn = (int) $this->find($id)['class_id'];
+
+//530-544
+if ($classId !== null && $classId !== $nowIn)
+            {
+                // Once a term of this year is published, the student cannot move class until next year
+                if ($nowIn !== 0 && (new TermMarkModel())->anyPublished($nowIn, (new SchoolYear())->current()))
+                {
+                    throw new DomainException(words('This {student}\'s {class} has published {term} marks this year, so they stay in it until next year.'));
+                }
+
+                if (!$assignments->hasRoom($classId))
+                {
+                    throw new DomainException('That ' . strtolower(word('class')) . ' is full. Please choose another one.');
+                }
+
+                $assignments->placeStudent($id, $classId);
+            }            
 //545-572
 
             $this->updateRow('profiles', $profile, $id);
