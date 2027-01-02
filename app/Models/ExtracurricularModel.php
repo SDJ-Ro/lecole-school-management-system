@@ -312,3 +312,16 @@ class ExtracurricularModel extends Model
     
     }
 }
+
+//238-248
+// Ignores case, and archived programmes still hold their name
+    public function nameTaken(string $name, ?int $exceptId = null): bool
+    {
+        $statement = $this->db->prepare('SELECT 1 FROM extracurriculars WHERE LOWER(name) = LOWER(:name) AND id <> :except');
+        $statement->execute(['name' => $name, 'except' => $exceptId ?? 0]);
+
+        return (bool) $statement->fetchColumn();
+    }
+
+    // Waits for the admin unless it is approved already
+    public function add(array $values, ?int $teacherId, bool $approved, int $by): int
