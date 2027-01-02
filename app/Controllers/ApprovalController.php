@@ -68,6 +68,15 @@ class ApprovalController extends Controller
         $trip   = array_values(array_filter((new PermissionModel())->forStudent((int) ($user['child'] ?? 0)),
             fn (array $row): bool => (int) $row['notice_id'] === $notice))[0] ?? null;
 
+        if ($trip === null || !in_array($answer, ['approve', 'decline'], true))
+        {
+            $this->refuse('That request isn\'t one for your ' . strtolower(word('student')) . '.', $back, 404);   // Same message for one that never existed
+        }
+
+        if ($trip['reply_by'] < date('Y-m-d'))
+        {
+            $this->refuse('The reply-by date has passed: please speak to the ' . strtolower(word('institution')) . '.', $back, 409);
+        }
            
         (new PermissionModel())->answer($notice, (int) $user['child'], (int) $user['id'], $answer === 'approve');
         $this->log($user, 'PERMISSION_ANSWERED', "{$trip['title']} — " . ($answer === 'approve' ? 'yes' : 'no') . ' for ' . ($this->children($user)[$user['child']] ?? ''));
