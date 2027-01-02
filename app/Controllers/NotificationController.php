@@ -20,5 +20,13 @@ class NotificationController extends Controller
         $this->redirect($link ?? "/{$role}");
     }
 
+    // POST /{role}/notifications/read-all
+    public function readAll(string $role): never
+    {
+        $user = $this->requireRole($role);
+        (new NotificationModel())->readAll((int) $user['id'], (int) ($role === 'parent' ? ($user['child'] ?? 0) : $user['id']));
+
+        $this->setFlash('notice', 'Notifications marked as read.');
+        $this->redirect("/{$role}");
     }
 }
