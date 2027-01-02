@@ -336,7 +336,6 @@
   justify-content: space-between;
 }
 
-/* Forgot password pop-up */
 .c-pop-up--forgot {
   max-width: 28rem;
   border: none;
@@ -359,7 +358,7 @@
   -webkit-backdrop-filter: blur(4px);
 }
 
-/* A small solid orange square for the key, instead of the white badge */
+/* Solid orange square instead of the default white badge */
 .c-pop-up--forgot .c-pop-up__icon-badge {
   width: 2.25rem;
   height: 2.25rem;
@@ -380,6 +379,7 @@
   color: var(--text-muted);
 }
 
+/* Rounded square, not the default circle */
 .c-pop-up--forgot .c-btn--close {
   border-radius: var(--radius-lg);
 }
@@ -410,7 +410,6 @@
   color: var(--text-faint);
 }
 
-/* Sign-up step 2: "Didn't receive the email? Resend code" */
 .auth-resend {
   margin-top: 1.5rem;
   font-size: 0.75rem;

@@ -63,10 +63,9 @@ require dirname(__DIR__) . '/layouts/page_top.php';
   <?php
   $pageNumber = $page;
   $pageCount  = $pages;
-  require dirname(__DIR__) . '/components/_page_links.php';   // + $pageLink from the controller
+  require dirname(__DIR__) . '/components/_page_links.php';
   ?>
 </div>
 <?php
 unset($actorNames, $actorRole);
 require dirname(__DIR__) . '/layouts/page_bottom.php';
-
