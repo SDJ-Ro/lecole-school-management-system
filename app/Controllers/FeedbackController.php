@@ -70,6 +70,10 @@ class FeedbackController extends Controller
         $back    = '/teacher/feedback';
         $lengths = config('feedback.lengths');
 
+        if (!can('feedback.write'))
+        {
+            $this->refuse('You may not write feedback.', $back, 403);   // The class check comes further down
+        }
         
         // Text longer than allowed is read in full, so it is refused with a message instead of being cut off
         $sent = [
@@ -90,6 +94,15 @@ class FeedbackController extends Controller
             'content'  => "required|max:{$lengths['message']}",
         ], ['student' => word('student'), 'type' => 'Feedback category', 'title' => 'Feedback title / topic', 'content' => 'Feedback content']);
 
+        if ($errors !== [])
+        {
+            $this->refuse(reset($errors), $back, 422);
+        }
+
+        if ($sent['audience'] === 'student' && in_array($sent['type'], config('feedback.parent_must_read'), true))
+        {
+            $this->refuse(config('feedback.types')[$sent['type']][0] . ' feedback must also go to the ' . strtolower(word('parent')) . '.', $back, 422);
+        }
         
         // Only students in their own class this year
         // An unknown id and someone else's student get the same answer
@@ -97,7 +110,16 @@ class FeedbackController extends Controller
         $students = array_column($model->students($user['id']), 'name', 'id');
         $student  = (int) $sent['student'];
 
-        
+        if (!isset($students[$student]))
+        {
+            $this->refuse('That ' . strtolower(word('student')) . ' is not in your ' . strtolower(word('class')) . '.', $back, 404);
+        }
+
+        if (!in_array($sent['subject'], $this->subjects($user['id']), true))
+        {
+            $this->refuse(word('subject') . ' must be one of the choices.', $back, 422);
+        }
+
         $model->add([
             'student_id'  => $student,
             'school_year' => (new SchoolYear())->current(),
@@ -131,6 +153,10 @@ class FeedbackController extends Controller
         $model    = new FeedbackModel();
         $feedback = can('feedback.write') ? $model->writtenBy((int) $this->postText('id', 11), $user['id']) : null;
 
+        if ($feedback === null)
+        {
+            $this->refuse('That feedback does not exist.', $back, 404);
+        }
         
         $model->delete($feedback['id']);
 
@@ -148,6 +174,11 @@ class FeedbackController extends Controller
         $studentIds = $role === 'parent' ? array_keys($this->children($user)) : [$user['id']];
         $feedback   = can('feedback.read') ? $model->find((int) $this->postText('id', 11), $role, $studentIds) : null;
 
+        if ($feedback === null)
+        {
+            $this->refuse('That feedback does not exist.', "/{$role}/feedback", 404);
+        }
+        
         $model->markRead($feedback['id'], $role);
         $this->sendJson(['ok' => true, 'message' => '']);
     }
