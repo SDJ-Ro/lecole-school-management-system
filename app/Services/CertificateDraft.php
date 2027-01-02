@@ -85,3 +85,67 @@ final class CertificateDraft
 
         return $certificate;
     }
+
+    public static function sections(int $studentId): array
+    {
+        $academic   = array_column(RecordBook::yearAwards(feature('term_marks') ? RecordBook::forStudent($studentId) : []), 'title');
+        $activities = [];
+
+        $people = new PeopleModel();
+
+        foreach (feature('extracurricular') ? $people->memberships($studentId) : [] as $membership)
+        {
+            if ($membership['status'] === 'member')
+            {
+                $activities[] = $membership['name'] . ($membership['position'] === null ? '' : " — {$membership['position']}")
+                    . ' (' . self::period($membership['joined_on'], null) . ')';
+            }
+        }
+
+        foreach (feature('extracurricular') ? $people->pastMemberships($studentId) : [] as $past)
+        {
+            $activities[] = "{$past['name']} (" . self::period($past['from_on'], $past['to_on']) . ')';
+        }
+
+        foreach (feature('achievements') ? (new AchievementModel())->ofStudent($studentId) : [] as $achievement)
+        {
+            $result = $achievement['result'] === null ? '' : "{$achievement['result']}, ";
+            $point  = "{$achievement['title']} ({$result}" . substr($achievement['achieved_on'], 0, 4) . ')';
+
+            if (AchievementTimeline::groupOf($achievement) === 'academic')
+            {
+                $academic[] = $point;
+            }
+            else
+            {
+                $activities[] = $point;
+            }
+        }
+
+        return ['academic' => $academic, 'activities' => $activities, 'conduct' => []];
+    }
+
+    // On an issued certificate the period ends on the leaving date or today, not "present"
+    public static function details(array $certificate): array
+    {
+        return ['period' => $certificate['issuePeriod']]
+            + array_intersect_key($certificate, array_flip(['name', 'withInitials', 'class', 'cohort', 'pathway']));
+    }
+
+    // Turns "Ann Mary Smith" into "A. M. Smith"
+    private static function withInitials(string $name): string
+    {
+        $parts = explode(' ', trim($name));
+        $last  = array_pop($parts);
+
+        return implode('', array_map(fn (string $part): string => mb_substr($part, 0, 1) . '. ', $parts)) . $last;
+    }
+
+    // A null $to means "present"
+    private static function period(?string $from, ?string $to): string
+    {
+        $month = fn (string $date): string => date(country('month_format'), strtotime($date));
+
+        return ($from === null ? '—' : $month($from)) . ' – ' . ($to === null ? 'present' : $month($to));
+    }
+}
