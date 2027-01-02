@@ -56,5 +56,57 @@ class ApprovalController extends Controller
         ]);
     }
 
+    // POST /parent/approvals/permission. Answers a trip the viewed child is invited to
+    // Only until the reply-by date. After that it is decided in person
+    // A second answer replaces the first
+    public function answerPermission(): never
+    {
+        $user   = $this->requireRole('parent');
+        $back   = '/parent/approvals';
+        $answer = $this->postText('answer', 10);
+        $notice = (int) $this->postText('notice', 11);
+        $trip   = array_values(array_filter((new PermissionModel())->forStudent((int) ($user['child'] ?? 0)),
+            fn (array $row): bool => (int) $row['notice_id'] === $notice))[0] ?? null;
+
+           
+        (new PermissionModel())->answer($notice, (int) $user['child'], (int) $user['id'], $answer === 'approve');
+        $this->log($user, 'PERMISSION_ANSWERED', "{$trip['title']} — " . ($answer === 'approve' ? 'yes' : 'no') . ' for ' . ($this->children($user)[$user['child']] ?? ''));
+        $this->setFlash('notice', $answer === 'approve' ? 'Permission given.' : 'Permission declined.');
+        $this->redirect($back . ($answer === 'approve' ? '?status=approved' : '?status=declined'));
+    }
+
+    // No answer by the reply-by date counts as No
+    // Until then the parent may change their answer
+    private function tripCard(array $row): array
+    {
+        $day    = fn (string $date): string => date(country('date_format'), strtotime($date));
+        $open   = $row['reply_by'] >= date('Y-m-d');
+        $status = match ($row['answer'])
+        {
+            'yes'   => 'approved',
+            'no'    => 'declined',
+            default => $open ? 'pending' : 'declined',
+        };
+
+        return [
+            'kind'        => 'Permission',
+            'key'         => "trip-{$row['notice_id']}",
+            'action'      => '/parent/approvals/permission',
+            'fields'      => ['notice' => $row['notice_id']],
+            'declineText' => 'Your ' . strtolower(word('student')) . " won't go to {$row['title']}.",
+            'status'      => $status,
+            'change'      => $open && $row['answer'] !== null,
+            'title'       => $row['title'],
+            'meta'        => implode(' · ', array_filter([$day($row['trip_on']), $row['place'], $row['cost']])),
+            'description' => $row['body'] . ' ' . ($open
+                ? 'Reply by ' . $day($row['reply_by']) . ': no answer counts as No.'
+                : ($row['answer'] === null ? 'No answer was given by ' . $day($row['reply_by']) . ', so it counts as No.' : 'The reply-by date has passed.')),
+            'from'        => $row['author_name'] ?? school('name'),
+            'date'        => $day($row['answered_at'] ?? $row['reply_by']),
+            'note'        => null,
+            'noteLabel'   => '',
+        ];
+    }
+
     }
 }

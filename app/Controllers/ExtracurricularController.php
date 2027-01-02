@@ -53,6 +53,107 @@ class ExtracurricularController extends Controller
         $this->page("{$role}/extracurricular", $user, $data);
     }
 
+
+    //214-222
+    if (!can('extracurricular.join') || $row === null)
+        {
+            $this->refuse('You can\'t join that programme.', $back, 403);
+        }
+
+        if (($model->statesOf($user['id'])[$row['id']]['status'] ?? 'declined') !== 'declined')
+        {
+            $this->refuse("You have already asked to join {$row['name']}.", $back, 409);
+        }
+
+    //226-229
+    if ($whyNot !== null)
+        {
+            $this->refuse("You can't join {$row['name']} now: {$whyNot}.", $back, 422);
+        }
+
+    //251-264
+    if (!$waiting)
+        {
+            $this->refuse('That request doesn\'t wait for you any more.', $back, 409);
+        }
+
+        if (!in_array($decision, ['accept', 'reject'], true) || ($decision === 'reject' && $note === ''))
+        {
+            $this->refuse($decision === 'reject' ? 'Please say why it is rejected.' : 'Please choose Accept or Reject.', $back, 422);
+        }
+
+        if ($decision === 'accept' && ($full = JoinRules::isFull($row, $student, $model->memberBirthdays()[$row['id']] ?? [])) !== null)
+        {
+            $this->refuse("{$row['name']} is {$full}.", $back, 422);
+        }
+
+    
+    //269-272
+    if (!$model->decide($row['id'], $student['id'], $decision === 'accept', $decision === 'accept' ? null : $note, count($fits) === 1 ? array_key_first($fits) : null))
+        {
+            $this->refuse('That request doesn\'t wait for you any more.', $back, 409);   // Someone else answered it in the meantime
+        }
+
+
+    //298-301
+    if ($student === null || ($model->statesOf($student['id'])[$row['id']]['status'] ?? null) !== 'member')
+        {
+            $this->refuse('That ' . strtolower(word('student')) . ' is not a member.', $back, 409);
+        }
+
+
+    //454-465
+    if ($errors !== [] || $sent['date'] > date('Y-m-d'))
+        {
+            $this->refuse($errors !== [] ? reset($errors) : 'The date can\'t be in the future.', $here, 422);
+        }
+
+        // One of the programme's teams, or 'Individual'
+        // A team may go by its current name or the name it was saved with
+        if (!in_array($sent['representing'], [...$teams, $award['team'] ?? 'Individual', 'Individual'], true)
+            || ($sent['age_group'] !== '' && !in_array($sent['age_group'], $groups, true)))
+        {
+            $this->refuse('Please choose who it represents and its age group from the lists.', $here, 422);
+        }
+
+    //471-4774
+    if (array_diff($students, array_map('intval', $allowed)) !== [])
+        {
+            $this->refuse("Please choose participants from the members of {$row['name']}.", $here, 422);
+        }
+
+    //478-481
+    if ($clash !== null)
+        {
+            $this->refuse($clash, $here, 422);
+        }
+
+    //488-491
+    if (array_diff($kept, array_map('intval', array_column($award['photos'] ?? [], 'id'))) !== [] || count($kept) + count($files) > $limit)
+        {
+            $this->refuse(count($kept) + count($files) > $limit ? "The gallery can hold at most {$limit} photos." : 'That photo is not in this gallery.', $here, 422);
+        }
+
+    //502-506
+    if ($problem !== null)
+                {
+                    array_map([Upload::class, 'forget'], array_merge([], ...array_values($saved)));
+                    $this->refuse($problem, $here, 422);
+                }
+
+    //552-555
+    if (!$this->mayDeleteAwards($row, $user))
+        {
+            $this->refuse('Only the admin or the ' . strtolower(words('{teacher} in charge')) . ' can delete an achievement.', "{$back}&award={$award['id']}", 403);
+        }
+
+    //574-577
+    if (!$theirs || $person === null || ($model->statesOf($person['id'])[$row['id']]['status'] ?? null) !== 'member')
+        {
+            $this->refuse('That account no longer exists.', "/{$role}/extracurricular", 404);
+        }
+
+        
     // GET /{role}/extracurricular/member, answers with JSON
     // Shows one member's view of the programme
     // An unknown student and one who isn't a member get the same answer

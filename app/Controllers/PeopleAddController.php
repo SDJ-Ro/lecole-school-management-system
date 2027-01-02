@@ -51,11 +51,17 @@ class PeopleAddController extends PeopleController
             ],
         ]);
     }
+    
     // POST /{role}/people/add. Checks everything first, then saves it all at once
     public function add(string $role): never
     {
         $user = $this->guard($role);
         $tab  = $this->postText('tab', 20);
+
+        if ($tab === 'parent' || !array_key_exists($tab, $this->tabs()))
+        {
+            $this->refuse('Please choose who to add.', "/{$role}/people", 422);
+        }
 
     //65-132
     
