@@ -87,6 +87,7 @@ class PeopleController extends Controller
         {
             $this->refuse('You are not allowed to see this page.', "/{$role}", 403);
         }
+//90-98
 
         $search = $this->queryText('q');
 
@@ -108,6 +109,8 @@ class PeopleController extends Controller
         $on     = $this->postText('status', 3) === 'on';
 
         // An unknown id and one this role doesn't manage get the same answer
+    //110-130
+    // An unknown id and one this role doesn't manage get the same answer
         if ($person === null || !array_key_exists($person['role'], $this->tabs()))
         {
             $this->refuse('That account no longer exists.', $back, 404);
@@ -143,6 +146,8 @@ class PeopleController extends Controller
     }
 
     // GET /{role}/people/profile, answers with JSON
+//145-155
+// GET /{role}/people/profile, answers with JSON
     public function profile(string $role): never
     {
         $this->guard($role);
@@ -165,10 +170,18 @@ class PeopleController extends Controller
         $people = new PeopleModel();
         $person = $people->find((int) $this->queryText('id', 11));
 
+        // An unknown id and one this role doesn't manage get the same answer
+        if ($person === null || !array_key_exists($person['role'], $this->tabs()))
+        {
+            $this->refuse('That account no longer exists.', "/{$role}/people", 404);
+        }
+
+        //168-171
         if (!can('people.own_students') || $person === null || $person['role'] !== 'student' || !$people->teaches($user['id'], $person['id']))
         {
             $this->refuse('That account no longer exists.', "/{$role}/students", 404);
         }
+//172-189
 
         $this->sendProfile($person, null, '', $people->isClassTeacherOf($user['id'], $person['id']) ? null : 'subject_teacher');
     }
@@ -187,6 +200,7 @@ class PeopleController extends Controller
         {
             $this->refuse('That account no longer exists.', $back, 404);
         }
+//190-226
 
         $labels = $this->editable($person['role']);
         $values = [];
@@ -224,6 +238,7 @@ class PeopleController extends Controller
         {
             $this->refuse(reset($problems), $back, 422);
         }
+//227-247
 
         // Empty fields are saved as null
         // Profile columns are kept apart from the role's details
@@ -284,6 +299,8 @@ class PeopleController extends Controller
             $to = $clear ? null : ($this->postText($row['field'], 11) === '' ? null : (int) $this->postText($row['field'], 11));
 
             if ($to !== null && !isset($teachers[$to]))
+    //286-300
+    if ($to !== null && !isset($teachers[$to]))
             {
                 $this->refuse('Please choose a ' . strtolower(word('teacher')) . ' from the list.', $back, 422);
             }
@@ -326,6 +343,14 @@ class PeopleController extends Controller
     }
 
     // With no $editorRole the profile is view only
+    //316-319
+    if (count($subjects) > $max)
+            {
+                $this->refuse("That would give {$teachers[$to]['name']} more than {$max} different " . strtolower(plural('subject')) . '.', $back, 422);
+            }
+    
+//328-443
+// With no $editorRole the profile is view only
     // $partial asks for a shorter student profile, or null for all of it
     // Public because ExtracurricularController::member() uses it too
     public function sendProfile(array $person, ?string $editorRole, string $message = '', ?string $partial = null): never
@@ -541,6 +566,8 @@ class PeopleController extends Controller
     }
 
     // An unknown id, someone who isn't a teacher, or a role without the teachers tab all get the same answer
+//543-551
+// An unknown id, someone who isn't a teacher, or a role without the teachers tab all get the same answer
     private function leavingTeacher(PeopleModel $people, int $id, string $back): array
     {
         $person = $people->find($id);
@@ -549,6 +576,12 @@ class PeopleController extends Controller
         {
             $this->refuse('That account no longer exists.', $back, 404);
         }
+        
+        if ($list === 'subjects')
+        {
+            $subjects = (new PeopleModel())->rowLists('teacher', [$person['id']])[$person['id']]['subjects'] ?? [];
+
+//552-604
 
         return $person;
     }
@@ -602,6 +635,7 @@ class PeopleController extends Controller
         {
             $this->refuse('You are not allowed to see this page.', "/{$role}", 403);
         }
+//605-632
 
         return $user;
     }
