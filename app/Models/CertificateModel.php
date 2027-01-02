@@ -92,6 +92,43 @@ class CertificateModel extends Model
         });
     }
 
+    // Keeps the sections as they are now, so later changes to the records do not change them
+    // Returns false when it is already issued
+    public function finalise(int $studentId, array $sections, array $details, int $by): bool
+    {
+        return $this->transaction(function () use ($studentId, $sections, $details, $by): bool
+        {
+            if (($this->locked($studentId)['status'] ?? 'draft') === 'issued')
+            {
+                return false;
+            }
+
+            $this->db->prepare(
+                "INSERT INTO certificates (student_id, academic, activities, conduct, details, status, issue_number, issued_by, issued_at)
+                 VALUES (:id, :academic, :activities, :conduct, :details, 'issued', 1, :by, NOW())
+                 ON DUPLICATE KEY UPDATE academic = VALUES(academic), activities = VALUES(activities), conduct = VALUES(conduct),
+                                         details = VALUES(details), status = 'issued', issue_number = issue_number + 1,
+                                         issued_by = VALUES(issued_by), issued_at = NOW()"
+            )->execute([
+                'id' => $studentId, 'by' => $by,
+                'academic' => json_encode(array_values($sections['academic'])), 'activities' => json_encode(array_values($sections['activities'])),
+                'conduct' => json_encode(array_values($sections['conduct'])), 'details' => json_encode($details),
+            ]);
+
+            return true;
+        });
+    }
+
+    // The issued text is kept as the saved wording
+    // Returns false when it is not issued
+    public function reopen(int $studentId): bool
+    {
+        $statement = $this->db->prepare("UPDATE certificates SET status = 'draft', reopened_at = NOW() WHERE student_id = :id AND status = 'issued'");
+        $statement->execute(['id' => $studentId]);
+
+        return $statement->rowCount() === 1;
+    }
+
     public function waitingRequests(): int
     {
         return (int) $this->db->query("SELECT COUNT(*) FROM certificate_requests WHERE status = 'pending'")->fetchColumn();
@@ -126,6 +163,18 @@ class CertificateModel extends Model
 
             return true;
         });
+    }
+
+    // Returns false when the request is no longer waiting
+    public function decide(int $requestId, int $studentId, bool $approved, ?string $note, int $by): bool
+    {
+        $statement = $this->db->prepare(
+            "UPDATE certificate_requests SET status = :status, note = :note, decided_by = :by, decided_at = NOW()
+             WHERE id = :id AND student_id = :student AND status = 'pending'"
+        );
+        $statement->execute(['status' => $approved ? 'approved' : 'rejected', 'note' => $note, 'by' => $by, 'id' => $requestId, 'student' => $studentId]);
+
+        return $statement->rowCount() === 1;
     }
 
     // Locked until the transaction ends, so two saves at once wait for each other
