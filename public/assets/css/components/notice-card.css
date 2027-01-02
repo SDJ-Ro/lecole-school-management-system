@@ -130,6 +130,7 @@
   color: var(--text-faint);
 }
 
+/* Lets the form buttons sit in the row like the edit link */
 .c-notice-card__action {
   display: contents;
 }
@@ -156,13 +157,11 @@
   color: var(--danger);
   background-color: var(--danger-soft);
 }
-
 .c-notice-card__review {
   display: flex;
   gap: 0.5rem;
   width: 100%;
 }
-
 .c-notice-card--extracurricular {
   border-left-color: var(--sunshine);
 }
@@ -190,6 +189,7 @@
   background: color-mix(in srgb, var(--maroon) 6%, transparent);
 }
 
+/* Placed after the category colours so the waiting look wins */
 .c-notice-card--waiting {
   border-left-color: var(--line-strong);
 }
@@ -202,4 +202,3 @@
 .c-notice-card--waiting :is(.c-notice-card__tags, .c-notice-card__title, .c-notice-card__body, .c-notice-card__author) {
   opacity: 0.55;
 }
-
