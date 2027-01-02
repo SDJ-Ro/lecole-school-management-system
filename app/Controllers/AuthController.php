@@ -100,7 +100,24 @@ class AuthController extends Controller
             $wrong();
         }
 
+        // From here on the person knew the password, so it is safe to say what is wrong with the account
+        if ($account['activation_status'] === 'INACTIVE')
+        {
+            $this->fail($back, ($account['closed_on'] === null ? 'This account has been deactivated.'
+                : 'This account closed on ' . date(country('date_format'), strtotime($account['closed_on'])) . '.')
+                . ' Please contact ' . school('support_email') . '.', $keep);
+        }
 
+        if ($account['role'] !== $role)
+        {
+            $label = config("portals.{$account['role']}.label");
+            $log->record('LOGIN_WRONG_PORTAL', $id, $account['identifier'], "{$account['role']} account tried the {$role} portal");
+
+            $this->fail($back, "This is a {$label} account.", $keep + ['error_link' => [
+                'href'  => "/auth/{$account['role']}?identifier=" . urlencode($account['identifier']),
+                'label' => "Go to {$label} Sign In",
+            ]]);
+        }
 
         $users->recordSuccessfulLogin($id);
         $log->record('LOGIN_SUCCESS', $id, $account['identifier'], "{$role} portal");
@@ -152,13 +169,29 @@ class AuthController extends Controller
         $this->setFlash('identifier', $identifier);
 
         $problems = UserModel::passwordProblems($password);
+        if (!empty($problems))
+        {
+            $this->fail($back, 'Password needs ' . implode(', ', $problems) . '.');
+        }
 
         $users   = new UserModel();
         $account = $users->findByIdentifier($identifier);
         $support = school('support_email');
 
+        if ($account === null || $account['role'] !== $role || !$users->nameMatches((int) $account['id'], $fullName))
+        {
+            $this->fail($back, "Those details don't match an account waiting to be activated. Check your name and ID, or contact {$support}.");
+        }
 
+        if ($account['activation_status'] === 'ACTIVE')
+        {
+            $this->fail($back, 'This account is already active. Please sign in instead.');
+        }
 
+        if ($account['activation_status'] === 'INACTIVE')
+        {
+            $this->fail($back, "This account has been deactivated. Please contact {$support}.");
+        }
 
         // The account is not changed until the code is verified
         $_SESSION['activation'] = [
@@ -172,6 +205,10 @@ class AuthController extends Controller
         // That way sending the form again and again can't flood the inbox
         $justSent = (new VerificationCode())->secondsUntilResend((int) $account['id'], VerificationCode::ACTIVATE) > 0;
         $email    = $justSent ? $users->emailFor($account) : $this->emailCode($account, VerificationCode::ACTIVATE);
+        if ($email === null)
+        {
+            $this->fail($back, "There's no email address on file for this account. Please contact {$support}.");
+        }
 
         $_SESSION['activation']['sent_to'] = $this->maskEmail($email)
             . ($account['role'] === 'student' ? ' (your ' . strtolower(word('parent')) . "'s email)" : '');
@@ -193,8 +230,17 @@ class AuthController extends Controller
         $code   = $this->postText('code', 10);
         $result = (new VerificationCode())->check((int) $pending['account_id'], VerificationCode::ACTIVATE, $code);
 
+        if ($result !== 'ok')
+        {
+            $this->fail($back, self::CODE_FAILED);
+        }
 
         $users = new UserModel();
+        if (!$users->activate((int) $pending['account_id'], $pending['password_hash']))
+        {
+            unset($_SESSION['activation']);
+            $this->fail("/auth/{$role}", 'This account is already active. Please sign in.');
+        }
 
         unset($_SESSION['activation']);
 
@@ -221,6 +267,10 @@ class AuthController extends Controller
         $codes = new VerificationCode();
         $wait  = $codes->secondsUntilResend((int) $pending['account_id'], VerificationCode::ACTIVATE);
 
+        if ($wait > 0)
+        {
+            $this->fail($back, "Please wait {$wait} seconds before asking for another code.");
+        }
 
         $account = (new UserModel())->findByIdentifier($pending['identifier']);
         $this->emailCode($account, VerificationCode::ACTIVATE);
@@ -266,6 +316,10 @@ class AuthController extends Controller
         }
 
         $problems = UserModel::passwordProblems($password);
+        if (!empty($problems))
+        {
+            $this->fail($back, 'Password needs ' . implode(', ', $problems) . '.');
+        }
 
         // A made-up ID can only ever get "wrong", so saying "expired" would give away a real account
         // Both get the same answer
@@ -273,11 +327,19 @@ class AuthController extends Controller
             ? 'wrong'
             : (new VerificationCode())->check($forgot['account_id'], VerificationCode::RESET, $code);
 
+        if ($result !== 'ok')
+        {
+            $this->fail($back, self::CODE_FAILED);
+        }
 
         // Refused if the account was switched off after the code was sent
         $users = new UserModel();
         unset($_SESSION['forgot']);
 
+        if (!$users->resetPassword((int) $forgot['account_id'], password_hash($password, PASSWORD_DEFAULT)))
+        {
+            $this->fail("/auth/{$role}", 'Your password could not be reset. Please contact ' . school('support_email') . '.');
+        }
 
         (new AuditLog())->record('PASSWORD_RESET', (int) $forgot['account_id'], $forgot['identifier'], "{$role} portal");
         $this->emailPasswordChanged($users->findByIdentifier($forgot['identifier']), 'with "Forgot Password?"');

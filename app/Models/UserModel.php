@@ -23,6 +23,40 @@ class UserModel extends Model
         return $statement->fetch() ?: null;
     }
 
+    // Pauses sign-in after lock_after wrong tries, then again every lock_again_after tries
+    // The count carries on through pauses, so each pause is longer than the last
+    // The count starts again after reset_minutes with no wrong try
+    // Returns how many minutes sign-in is paused for, or 0 for no pause
+    public function recordFailedLogin(array $account): int
+    {
+        $rules   = config('app.login');
+        $since   = $account['minutes_since_failed'];
+        $failed  = ($since === null || $since >= $rules['reset_minutes'] ? 0 : (int) $account['failed_login_count']) + 1;
+        $past    = $failed - $rules['lock_after'];   // 0 is the first try that locks
+        $minutes = 0;
+
+        if ($past >= 0 && $past % $rules['lock_again_after'] === 0)
+        {
+            $pause   = intdiv($past, $rules['lock_again_after']);   // 0 is the first pause
+            $minutes = $rules['lock_minutes'][min($pause, count($rules['lock_minutes']) - 1)];
+        }
+
+        $statement = $this->db->prepare(
+            'UPDATE user_accounts
+             SET failed_login_count = :failed, last_failed_at = NOW(),
+                 lock_expires_at = IF(:reached, NOW() + INTERVAL :minutes MINUTE, NULL)
+             WHERE id = :id'
+        );
+        $statement->execute([
+            'failed'  => $failed,
+            'reached' => (int) ($minutes > 0),
+            'minutes' => $minutes,
+            'id'      => $account['id'],
+        ]);
+
+        return $minutes;
+    }
+
     public function recordSuccessfulLogin(int $accountId): void
     {
         $statement = $this->db->prepare(
@@ -33,6 +67,17 @@ class UserModel extends Model
         $statement->execute(['id' => $accountId]);
     }
 
+    // A wrong password lock is ignored here, so someone else's guessing cannot sign the real person out
+    public function canStaySignedIn(int $accountId): bool
+    {
+        $statement = $this->db->prepare(
+            "SELECT 1 FROM user_accounts WHERE id = :id AND activation_status = 'ACTIVE'"
+        );
+        $statement->execute(['id' => $accountId]);
+
+        return $statement->fetchColumn() !== false;
+    }
+
     public function findProfile(int $accountId): ?array
     {
         $statement = $this->db->prepare(
@@ -41,6 +86,15 @@ class UserModel extends Model
         $statement->execute(['id' => $accountId]);
 
         return $statement->fetch() ?: null;
+    }
+
+    // Ignores case and extra spaces
+    public function nameMatches(int $accountId, string $typed): bool
+    {
+        $profile = $this->findProfile($accountId);
+        $tidy    = fn (string $name): string => preg_replace('/\s+/', ' ', mb_strtolower(trim($name)));
+
+        return $profile !== null && $tidy($typed) === $tidy($profile['full_name']);
     }
 
     // Only a PENDING account can be activated
@@ -124,6 +178,22 @@ class UserModel extends Model
     public function setPhoto(int $accountId, ?string $url): void
     {
         $this->db->prepare('UPDATE profiles SET photo_url = :url WHERE account_id = :id')->execute(['url' => $url, 'id' => $accountId]);
+    }
+
+    // An empty list means the password passes every rule
+    public static function passwordProblems(string $password): array
+    {
+        $missing = [];
+
+        foreach (config('app.password_rules') as [$pattern, $needs])
+        {
+            if (!preg_match($pattern, $password))
+            {
+                $missing[] = $needs;
+            }
+        }
+
+        return $missing;
     }
 
     // A loosely typed student code is turned into the stored format

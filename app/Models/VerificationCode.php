@@ -66,5 +66,22 @@ class VerificationCode extends Model
         return 'ok';
     }
 
+    public function secondsUntilResend(int $accountId, string $purpose): int
+    {
+        $statement = $this->db->prepare(
+            'SELECT TIMESTAMPDIFF(SECOND, created_at, NOW()) AS age
+             FROM verification_codes
+             WHERE account_id = :account AND purpose = :purpose
+             ORDER BY id DESC LIMIT 1'
+        );
+        $statement->execute(['account' => $accountId, 'purpose' => $purpose]);
+        $age = $statement->fetchColumn();
+
+        if ($age === false)
+        {
+            return 0;
+        }
+
+        return max(0, config('app.codes.resend_seconds') - (int) $age);
     }
 }
