@@ -58,4 +58,30 @@ class PermissionModel extends Model
         return $statement->fetchAll();
     }
     
+    // The caller first checks the student is invited and the reply-by date has not passed
+    public function answer(int $noticeId, int $studentId, int $parentId, bool $yes): void
+    {
+        $this->db->prepare(
+            'INSERT INTO permission_answers (notice_id, student_id, answer, answered_by, answered_at) VALUES (:notice, :student, :answer, :by, NOW())
+             ON DUPLICATE KEY UPDATE answer = VALUES(answer), answered_by = VALUES(answered_by), answered_at = VALUES(answered_at)'
+        )->execute(['notice' => $noticeId, 'student' => $studentId, 'answer' => $yes ? 'yes' : 'no', 'by' => $parentId]);
+    }
+
+    // With no details, the box was unticked, so the request and its answers are removed
+    // Runs inside the transaction that saves the notice
+    public function save(int $noticeId, ?array $details): void
+    {
+        if ($details === null)
+        {
+            $this->db->prepare('DELETE FROM permission_requests WHERE notice_id = :notice')->execute(['notice' => $noticeId]);
+
+            return;
+        }
+
+        $this->db->prepare(
+            'INSERT INTO permission_requests (notice_id, trip_on, place, cost, reply_by) VALUES (:notice, :trip, :place, :cost, :reply)
+             ON DUPLICATE KEY UPDATE trip_on = VALUES(trip_on), place = VALUES(place), cost = VALUES(cost), reply_by = VALUES(reply_by)'
+        )->execute(['notice' => $noticeId, 'trip' => $details['trip_on'], 'place' => $details['place'], 'cost' => $details['cost'], 'reply' => $details['reply_by']]);
+    }
 }
+

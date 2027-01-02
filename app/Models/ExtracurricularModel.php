@@ -100,6 +100,13 @@ class ExtracurricularModel extends Model
         return $birthdays;
     }
 
+    //143-146
+    if ($id === null && $studentId === null)
+        {
+            throw new \LogicException('endMemberships() needs a programme, a student, or both.');   // Never ends everyone's memberships at once
+        }
+
+
     // Running programmes and members only
     public function classActivity(int $classId): array
     {
